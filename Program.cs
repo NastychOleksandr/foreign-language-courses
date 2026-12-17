@@ -80,6 +80,21 @@ namespace LanguageCourses
             Console.WriteLine("\nПідсумкова величина: середній бал по кожній групі.");
         }
 
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(input) && int.TryParse(input.Trim(), out int value)
+                    && value >= min && value <= max)
+                {
+                    return value;
+                }
+                Console.WriteLine($"Помилка: введіть ціле число в межах від {min} до {max}.");
+            }
+        }
+
         static double ReadDouble(string prompt, double min, double max)
         {
             while (true)
@@ -134,27 +149,8 @@ namespace LanguageCourses
             PrintTuitionTable(fromMonths, toMonths, step, basePricePerMonth);
         }
 
-        static void ShowAttendanceMatrix()
+        static void PrintAttendanceHeader(int cols)
         {
-            Console.Write("Введіть кількість груп (рядків, 1-15): ");
-            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0 || rows > 15)
-            {
-                Console.WriteLine("Помилка: потрібно ввести ціле додатне число від 1 до 15.");
-                return;
-            }
-
-            Console.Write("Введіть кількість днів (стовпців, 1-7): ");
-            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0 || cols > 7)
-            {
-                Console.WriteLine("Помилка: потрібно ввести ціле додатне число від 1 до 7.");
-                return;
-            }
-
-            Console.WriteLine("\nКількість присутніх слухачів за групами та днями:\n");
-
-            int[] colTotals = new int[cols];
-            int grandTotal = 0;
-
             Console.Write($"{"Група",12}");
             for (int col = 1; col <= cols; col++)
             {
@@ -162,22 +158,40 @@ namespace LanguageCourses
             }
             Console.WriteLine($"{"Разом",12}");
             Console.WriteLine(new string('-', 12 + cols * 10 + 12));
+        }
+
+        static int PrintAttendanceRow(int row, int cols, int[] colTotals)
+        {
+            int rowTotal = 0;
+            Console.Write($"{$"Група #{row}",12}");
+
+            for (int col = 1; col <= cols; col++)
+            {
+                int presentCount = (row * 3 + col * 2) % 12 + 4;
+                rowTotal += presentCount;
+                colTotals[col - 1] += presentCount;
+                Console.Write($"{presentCount,10}");
+            }
+
+            Console.WriteLine($"{rowTotal,12}");
+            return rowTotal;
+        }
+
+        static void ShowAttendanceMatrix()
+        {
+            int rows = ReadInt("Введіть кількість груп (рядків, 1-15): ", 1, 15);
+            int cols = ReadInt("Введіть кількість днів (стовпців, 1-7): ", 1, 7);
+
+            Console.WriteLine("\nКількість присутніх слухачів за групами та днями:\n");
+
+            int[] colTotals = new int[cols];
+            int grandTotal = 0;
+
+            PrintAttendanceHeader(cols);
 
             for (int row = 1; row <= rows; row++)
             {
-                int rowTotal = 0;
-                Console.Write($"{$"Група #{row}",12}");
-
-                for (int col = 1; col <= cols; col++)
-                {
-                    int presentCount = (row * 3 + col * 2) % 12 + 4;
-                    rowTotal += presentCount;
-                    colTotals[col - 1] += presentCount;
-                    Console.Write($"{presentCount,10}");
-                }
-
-                grandTotal += rowTotal;
-                Console.WriteLine($"{rowTotal,12}");
+                grandTotal += PrintAttendanceRow(row, cols, colTotals);
             }
 
             Console.WriteLine(new string('-', 12 + cols * 10 + 12));
