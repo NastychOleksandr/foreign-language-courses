@@ -99,35 +99,35 @@ namespace LanguageCourses
                     if (currentUserIndex >= 0)
                     {
                         RunSession(
-                                                    currentUserIndex,
-                                                    logins,
-                                                    passwordHashes,
-                                                    fullNames,
-                                                    roles,
-                                                    ids,
-                                                    contractNumbers,
-                                                    lastNames,
-                                                    languages,
-                                                    levelCodes,
-                                                    groups,
-                                                    startDates,
-                                                    paidMonths,
-                                                    currentScores,
-                                                    ref count,
-                                                    ref nextId,
-                                                    Capacity,
-                                                    catIds,
-                                                    catNames,
-                                                    catActive,
-                                                    ref catCount,
-                                                    ref nextCatId,
-                                                    CatCapacity,
-                                                    userIds,
-                                                    userActive,
-                                                    ref userCount,
-                                                    ref nextUserId,
-                                                    UserCapacity,
-                                                    ref hasUnsavedChanges);
+                            currentUserIndex,
+                            logins,
+                            passwordHashes,
+                            fullNames,
+                            roles,
+                            ids,
+                            contractNumbers,
+                            lastNames,
+                            languages,
+                            levelCodes,
+                            groups,
+                            startDates,
+                            paidMonths,
+                            currentScores,
+                            ref count,
+                            ref nextId,
+                            Capacity,
+                            catIds,
+                            catNames,
+                            catActive,
+                            ref catCount,
+                            ref nextCatId,
+                            CatCapacity,
+                            userIds,
+                            userActive,
+                            ref userCount,
+                            ref nextUserId,
+                            UserCapacity,
+                            ref hasUnsavedChanges);
                     }
                     else
                     {
@@ -1523,8 +1523,6 @@ namespace LanguageCourses
             ref int nextCatId,
             int catCapacity,
             int[] userIds,
-            string[] userFullNames,
-            string[] userRoles,
             bool[] userActive,
             ref int userCount,
             ref int nextUserId,
@@ -1589,7 +1587,7 @@ namespace LanguageCourses
                     SaveAllData(
                         ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
                         catIds, catNames, catActive, catCount,
-                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, userCount,
+                        userIds, logins, passwordHashes, fullNames, roles, userActive, userCount,
                         ref hasUnsavedChanges);
                     Pause();
                 }
@@ -1599,7 +1597,7 @@ namespace LanguageCourses
                         ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
                         ref count, ref nextId, capacity,
                         catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity,
-                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, userCapacity,
+                        userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, userCapacity,
                         ref hasUnsavedChanges);
                     Pause();
                 }
@@ -1623,16 +1621,13 @@ namespace LanguageCourses
                 }
                 else if (isAdmin && choice == "11")
                 {
-                    static int FindLevelIdByName(int[] catIds, string[] catNames, int catCount, string name)
+                    if (SeedSampleData(
+                        role,
+                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                        ref count, ref nextId, capacity,
+                        catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity))
                     {
-                        for (int i = 0; i < catCount; i++)
-                        {
-                            if (string.Equals(catNames[i], name, StringComparison.OrdinalIgnoreCase))
-                            {
-                                return catIds[i];
-                            }
-                        }
-                        return catCount > 0 ? catIds[0] : 1;
+                        hasUnsavedChanges = true;
                     }
                     Pause();
                 }
@@ -2254,7 +2249,7 @@ namespace LanguageCourses
             }
             else
             {
-                Console.WriteLine($"{grandTotal,8:F1}");
+                Console.WriteLine($"{grandTotal,8:F2}");
                 Console.WriteLine($"\nПеревірка контрольних сум: сума підсумків рядків = {grandTotal:F2}, сума підсумків стовпців = {colGrandTotal:F2}.");
             }
         }
@@ -2403,24 +2398,11 @@ namespace LanguageCourses
                 return false;
             }
 
-            int selectedLevel = SelectActiveLevelCode(catIds, catNames, catActive, catCount, levelCodes[index]);
-            if (selectedLevel < 0)
+            int selectedLevelCode = SelectActiveLevelCode(catIds, catNames, catActive, catCount, null);
+            if (selectedLevelCode < 0)
             {
                 return false;
             }
-
-            Console.WriteLine($"Редагування запису №{ids[index]} (номер запису не змінюється):");
-            contractNumbers[index] = ReadOptionalText("Номер договору", contractNumbers[index]);
-            lastNames[index] = ReadOptionalNameText("Прізвище слухача", lastNames[index]);
-            languages[index] = ReadOptionalNameText("Мова навчання", languages[index]);
-            levelCodes[index] = selectedLevel;
-            groups[index] = ReadOptionalText("Назва навчальної групи", groups[index]);
-            startDates[index] = ReadOptionalDate("Дата початку (дд.мм.рррр)", startDates[index]);
-            paidMonths[index] = ReadOptionalInt("Оплачено місяців (1–24)", 1, 24, paidMonths[index]);
-            currentScores[index] = ReadOptionalDouble("Поточний бал (0–100)", 0.0, 100.0, currentScores[index]);
-
-            Console.WriteLine($"Запис №{ids[index]} оновлено.");
-            return true;
 
             string contract = ReadNonEmptyText("Номер договору: ");
             string lastName = ReadNameText("Прізвище слухача: ");
@@ -2435,12 +2417,38 @@ namespace LanguageCourses
             return true;
         }
 
-        int idA1 = FindLevelIdByName(catIds, catNames, catCount, "A1 Elementary");
-        int idA2 = FindLevelIdByName(catIds, catNames, catCount, "A2 Pre-Intermediate");
-        int idB1 = FindLevelIdByName(catIds, catNames, catCount, "B1 Intermediate");
-        int idB2 = FindLevelIdByName(catIds, catNames, catCount, "B2 Upper-Intermediate");
+        static int FindLevelIdByName(int[] catIds, string[] catNames, int catCount, string name)
+        {
+            for (int i = 0; i < catCount; i++)
+            {
+                if (string.Equals(catNames[i], name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return catIds[i];
+                }
+            }
+            return catCount > 0 ? catIds[0] : 1;
+        }
 
-        int[] sampleLevels = { idB1, idA1, idB2, idA2, idA2, idB1 };
+        static bool SeedSampleData(
+            string currentRole,
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            ref int catCount,
+            ref int nextCatId,
+            int catCapacity)
         {
             if (!HasRole(currentRole, "адміністратор"))
             {
@@ -2454,10 +2462,15 @@ namespace LanguageCourses
                 AddLevelItem(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity, defaultLevels[i]);
             }
 
+            int idA1 = FindLevelIdByName(catIds, catNames, catCount, "A1 Elementary");
+            int idA2 = FindLevelIdByName(catIds, catNames, catCount, "A2 Pre-Intermediate");
+            int idB1 = FindLevelIdByName(catIds, catNames, catCount, "B1 Intermediate");
+            int idB2 = FindLevelIdByName(catIds, catNames, catCount, "B2 Upper-Intermediate");
+
             string[] sampleContracts = { "Д-101", "Д-102", "Д-103", "Д-104", "Д-105", "Д-106" };
             string[] sampleLastNames = { "Коваленко", "Бондар", "Ткаченко", "Шевчук", "Мельник", "Кравченко" };
             string[] sampleLanguages = { "Англійська", "Німецька", "Англійська", "Польська", "Німецька", "Англійська" };
-            int[] sampleLevels = { 3, 1, 4, 2, 2, 3 };
+            int[] sampleLevels = { idB1, idA1, idB2, idA2, idA2, idB1 };
             string[] sampleGroups = { "EN-B1-1", "DE-A1-1", "EN-B2-1", "PL-A2-1", "DE-A2-1", "EN-B1-1" };
             DateTime[] sampleDates =
             {
@@ -2664,7 +2677,7 @@ namespace LanguageCourses
                 double toScore = ReadDouble("Верхня межа балу (0–100): ", 0.0, 100.0);
                 if (fromScore > toScore)
                 {
-                    Console.WriteLine("Помилка: нижня межа не може бути більшою за верхню.");
+                    Console.WriteLine("Помилка: нижня межа діапазону не може бути більшою за верхню.");
                     return;
                 }
                 SearchByScoreRange(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, fromScore, toScore, catIds, catNames, catCount);
@@ -2712,11 +2725,17 @@ namespace LanguageCourses
                 return false;
             }
 
+            int selectedLevel = SelectActiveLevelCode(catIds, catNames, catActive, catCount, levelCodes[index]);
+            if (selectedLevel < 0)
+            {
+                return false;
+            }
+
             Console.WriteLine($"Редагування запису №{ids[index]} (номер запису не змінюється):");
             contractNumbers[index] = ReadOptionalText("Номер договору", contractNumbers[index]);
             lastNames[index] = ReadOptionalNameText("Прізвище слухача", lastNames[index]);
             languages[index] = ReadOptionalNameText("Мова навчання", languages[index]);
-            levelCodes[index] = SelectActiveLevelCode(catIds, catNames, catActive, catCount, levelCodes[index]);
+            levelCodes[index] = selectedLevel;
             groups[index] = ReadOptionalText("Назва навчальної групи", groups[index]);
             startDates[index] = ReadOptionalDate("Дата початку (дд.мм.рррр)", startDates[index]);
             paidMonths[index] = ReadOptionalInt("Оплачено місяців (1–24)", 1, 24, paidMonths[index]);
@@ -2727,12 +2746,7 @@ namespace LanguageCourses
         }
 
         static void ShiftLeftRecords(
-
-if (count <= 0 || index< 0 || index >= count)
-{
-    return;
-}
-int[] ids,
+            int[] ids,
             string[] contractNumbers,
             string[] lastNames,
             string[] languages,
@@ -2744,6 +2758,11 @@ int[] ids,
             int index,
             ref int count)
         {
+            if (count <= 0 || index < 0 || index >= count)
+            {
+                return;
+            }
+
             for (int i = index; i < count - 1; i++)
             {
                 ids[i] = ids[i + 1];
