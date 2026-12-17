@@ -43,6 +43,14 @@ namespace LanguageCourses
                         HandleRemoveValue(values, ref count);
                         Pause();
                         break;
+                    case "6":
+                        ShowStatistics(values, count);
+                        Pause();
+                        break;
+                    case "7":
+                        DemonstrateValueVsReference();
+                        Pause();
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -65,6 +73,8 @@ namespace LanguageCourses
             Console.WriteLine("3 — таблиця відвідуваності за групами та днями");
             Console.WriteLine("4 — додати значення");
             Console.WriteLine("5 — видалити за номером");
+            Console.WriteLine("6 — показати статистику");
+            Console.WriteLine("7 — дослід: значимий тип без ref vs масив");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -191,6 +201,37 @@ namespace LanguageCourses
             return true;
         }
 
+        static void CalculateStatistics(double[] values, int count, out double sum, out double average)
+        {
+            sum = 0.0;
+            for (int i = 0; i < count; i++)
+            {
+                sum += values[i];
+            }
+            average = count > 0 ? sum / count : 0.0;
+        }
+
+        static void ShowStatistics(double[] values, int count)
+        {
+            if (count <= 0)
+            {
+                Console.WriteLine("Набір даних порожній: статистика не розраховується (кількість елементів = 0).");
+                return;
+            }
+
+            PrintScoresTable(values, count);
+            CalculateStatistics(values, count, out double sum, out double average);
+            bool hasMax = FindMaxScore(values, count, out double maxValue, out int maxIndex);
+
+            Console.WriteLine($"\nКількість елементів: {count}");
+            Console.WriteLine($"Сума: {sum:F2}");
+            Console.WriteLine($"Середнє значення: {average:F2}");
+            if (hasMax)
+            {
+                Console.WriteLine($"Найбільше значення: {maxValue:F2} (позиція № {maxIndex + 1}, індекс {maxIndex})");
+            }
+        }
+
         static void RemoveAt(double[] values, ref int count, int index)
         {
             if (index < 0 || index >= count)
@@ -231,6 +272,30 @@ namespace LanguageCourses
                 Console.WriteLine($"Елемент видалено. Залишилось елементів: {count}.");
                 PrintScoresTable(values, count);
             }
+        }
+
+        static void TryMutateValue(int number)
+        {
+            number = number + 50;
+        }
+
+        static void MutateArrayElement(int[] sampleArray, int index, int newValue)
+        {
+            if (index >= 0 && index < sampleArray.Length)
+            {
+                sampleArray[index] = newValue;
+            }
+        }
+
+        static void DemonstrateValueVsReference()
+        {
+            int number = 10;
+            int[] sampleArray = { 10, 20, 30 };
+
+            Console.WriteLine($"До виклику: number = {number}, sampleArray[0] = {sampleArray[0]}");
+            TryMutateValue(number);
+            MutateArrayElement(sampleArray, 0, 99);
+            Console.WriteLine($"Після виклику: number = {number}, sampleArray[0] = {sampleArray[0]}");
         }
 
         static double CalculateTuitionCost(double months, double basePricePerMonth)
