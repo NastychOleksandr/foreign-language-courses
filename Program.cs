@@ -47,6 +47,14 @@ namespace LanguageCourses
                         SearchMenu(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
                         Pause();
                         break;
+                    case "4":
+                        EditListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
+                        Pause();
+                        break;
+                    case "5":
+                        DeleteListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count);
+                        Pause();
+                        break;
                     case "8":
                         SeedSampleListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity);
                         Pause();
@@ -71,6 +79,8 @@ namespace LanguageCourses
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
             Console.WriteLine("3 — знайти за умовою");
+            Console.WriteLine("4 — змінити запис");
+            Console.WriteLine("5 — видалити запис");
             Console.WriteLine("8 — заповнити тестовими записами");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
@@ -222,6 +232,18 @@ namespace LanguageCourses
                 }
                 Console.WriteLine("Помилка: введіть дату у форматі дд.мм.рррр або натисніть Enter.");
             }
+        }
+
+        static int FindIndexById(int[] ids, int count, int targetId)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] == targetId)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         static void PrintTableHeader()
@@ -504,6 +526,112 @@ namespace LanguageCourses
             {
                 Console.WriteLine("Некоректний вибір режиму пошуку.");
             }
+        }
+
+        static void EditListener(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count)
+        {
+            if (count <= 0)
+            {
+                Console.WriteLine("Сховище порожнє. Змінювати нічого.");
+                return;
+            }
+
+            int targetId = ReadInt("Введіть номер запису для зміни: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, targetId);
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису з номером {targetId} не знайдено.");
+                return;
+            }
+
+            Console.WriteLine($"Редагування запису №{ids[index]} (номер запису не змінюється):");
+            contractNumbers[index] = ReadOptionalText("Номер договору", contractNumbers[index]);
+            lastNames[index] = ReadOptionalText("Прізвище слухача", lastNames[index]);
+            languages[index] = ReadOptionalText("Мова навчання", languages[index]);
+            levelCodes[index] = ReadOptionalInt("Код рівня (1–6)", 1, 6, levelCodes[index]);
+            groups[index] = ReadOptionalText("Назва навчальної групи", groups[index]);
+            startDates[index] = ReadOptionalDate("Дата початку (дд.мм.рррр)", startDates[index]);
+            paidMonths[index] = ReadOptionalInt("Оплачено місяців (1–24)", 1, 24, paidMonths[index]);
+            currentScores[index] = ReadOptionalDouble("Поточний бал (0–100)", 0.0, 100.0, currentScores[index]);
+
+            Console.WriteLine($"Запис №{ids[index]} оновлено.");
+        }
+
+        static void ShiftLeftRecords(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int index,
+            ref int count)
+        {
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                contractNumbers[i] = contractNumbers[i + 1];
+                lastNames[i] = lastNames[i + 1];
+                languages[i] = languages[i + 1];
+                levelCodes[i] = levelCodes[i + 1];
+                groups[i] = groups[i + 1];
+                startDates[i] = startDates[i + 1];
+                paidMonths[i] = paidMonths[i + 1];
+                currentScores[i] = currentScores[i + 1];
+            }
+
+            count--;
+        }
+
+        static void DeleteListener(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count)
+        {
+            if (count <= 0)
+            {
+                Console.WriteLine("Сховище порожнє. Видаляти нічого.");
+                return;
+            }
+
+            int targetId = ReadInt("Введіть номер запису для видалення: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, targetId);
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису з номером {targetId} не знайдено.");
+                return;
+            }
+
+            Console.Write($"Справді видалити запис №{ids[index]} ({lastNames[index]}, договір {contractNumbers[index]})? (так/ні): ");
+            string confirm = Console.ReadLine();
+            if (confirm == null || confirm.Trim().ToLower() != "так")
+            {
+                Console.WriteLine("Видалення скасовано.");
+                return;
+            }
+
+            ShiftLeftRecords(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, index, ref count);
+            Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
         }
 
         static void ShowAllListeners(
