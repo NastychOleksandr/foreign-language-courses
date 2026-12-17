@@ -892,7 +892,7 @@ namespace LanguageCourses
             Console.WriteLine($"Довідник готовий ({catCount} рівнів). Додано записів: {added}. Усього: {count}.");
         }
 
-        static void SearchByTextSubstring(
+        static void SearchByAllTextFields(
             int[] ids,
             string[] contractNumbers,
             string[] lastNames,
@@ -913,14 +913,40 @@ namespace LanguageCourses
 
             for (int i = 0; i < count; i++)
             {
-                if (lastNames[i].Contains(query) || languages[i].Contains(query) || groups[i].Contains(query))
+                string levelTitle = LevelName(catIds, catNames, catCount, levelCodes[i]);
+                string matchedFields = "";
+
+                if (contractNumbers[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
+                    matchedFields += "Договір, ";
+                }
+                if (lastNames[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    matchedFields += "Прізвище, ";
+                }
+                if (languages[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    matchedFields += "Мова, ";
+                }
+                if (levelTitle.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    matchedFields += "Рівень, ";
+                }
+                if (groups[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    matchedFields += "Група, ";
+                }
+
+                if (matchedFields.Length > 0)
+                {
+                    matchedFields = matchedFields.Substring(0, matchedFields.Length - 2);
                     if (!headerPrinted)
                     {
                         PrintTableHeader();
                         headerPrinted = true;
                     }
                     PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, catIds, catNames, catCount);
+                    Console.WriteLine($"    Збіг у полях: {matchedFields}");
                     matches++;
                 }
             }
@@ -1001,7 +1027,7 @@ namespace LanguageCourses
             }
 
             Console.WriteLine("Оберіть тип пошуку:");
-            Console.WriteLine("1 — за частиною тексту (прізвище, мова або група)");
+            Console.WriteLine("1 — за текстом у всіх текстових полях (без урахування регістру)");
             Console.WriteLine("2 — за діапазоном поточного балу");
             Console.Write("Ваш вибір: ");
             string mode = Normalize(Console.ReadLine());
@@ -1009,7 +1035,7 @@ namespace LanguageCourses
             if (mode == "1")
             {
                 string query = ReadNonEmptyText("Введіть фрагмент тексту для пошуку: ");
-                SearchByTextSubstring(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, query, catIds, catNames, catCount);
+                SearchByAllTextFields(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, query, catIds, catNames, catCount);
             }
             else if (mode == "2")
             {
