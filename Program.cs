@@ -178,9 +178,117 @@ namespace LanguageCourses
                 return value;
             }
 
-            // Спочатку подвоюємо внутрішні лапки, і лише потім беремо рядок у лапки
             string escaped = value.Replace("\"", "\"\"");
             return "\"" + escaped + "\"";
+        }
+
+        static string[] SplitCsvLine(string line, string separator)
+        {
+            char sep = separator.Length > 0 ? separator[0] : ';';
+            int fieldCount = 1;
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+                if (ch == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = !inQuotes;
+                    }
+                }
+                else if (ch == sep && !inQuotes)
+                {
+                    fieldCount++;
+                }
+            }
+
+            string[] fields = new string[fieldCount];
+            int idx = 0;
+            StringBuilder current = new StringBuilder();
+            inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char ch = line[i];
+                if (ch == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        current.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = !inQuotes;
+                    }
+                }
+                else if (ch == sep && !inQuotes)
+                {
+                    fields[idx] = current.ToString();
+                    idx++;
+                    current.Clear();
+                }
+                else
+                {
+                    current.Append(ch);
+                }
+            }
+
+            if (idx < fields.Length)
+            {
+                fields[idx] = current.ToString();
+            }
+
+            return fields;
+        }
+
+        static int ResolveLevelCodeFromCsv(
+            string rawLevel,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            ref int catCount,
+            ref int nextCatId,
+            int catCapacity)
+        {
+            string trimmed = Normalize(rawLevel);
+            if (trimmed.Length == 0)
+            {
+                return -1;
+            }
+
+            if (int.TryParse(trimmed, out int numericCode))
+            {
+                if (LevelIndexById(catIds, catCount, numericCode) >= 0)
+                {
+                    return numericCode;
+                }
+            }
+
+            for (int i = 0; i < catCount; i++)
+            {
+                if (string.Equals(catNames[i], trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return catIds[i];
+                }
+            }
+
+            if (catCount < catCapacity)
+            {
+                int newId = nextCatId;
+                if (AddLevelItem(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity, trimmed))
+                {
+                    return newId;
+                }
+            }
+
+            return -1;
         }
 
         static void ExportListenersToCsv(
@@ -254,6 +362,247 @@ namespace LanguageCourses
             {
                 Console.WriteLine($"Не вдалося записати CSV-файл: {ex.Message}");
                 Console.WriteLine("Можливо, файл listeners.csv зараз відкритий в Excel або іншій програмі.");
+            }
+        }
+
+        static bool ImportListenersFromCsv(
+            string currentRole,
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            ref int catCount,
+            ref int nextCatId,
+            int catCapacity)
+        {
+            if (!HasRole(currentRole, "адміністратор"))
+            {
+                Console.WriteLine("Доступ заборонено: імпортувати CSV може лише адміністратор.");
+                return false;
+            }
+
+            string path = PathTo("listeners.csv");
+            string[] lines;
+
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"Файл CSV не знайдено: {path}");
+                return false;
+            }
+            catch (DirectoryNotFoundException ex)
+            {
+                Console.WriteLine($"Каталог файлу CSV не знайдено: {ex.Message}");
+                return false;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine($"Немає прав на читання файлу CSV: {ex.Message}");
+                return false;
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося прочитати CSV-файл: {ex.Message}");
+                Console.WriteLine("Можливо, файл зараз відкритий в Excel або іншій програмі.");
+                return false;
+            }
+
+            int readLines = 0;
+            int acceptedCount = 0;
+            int rejectedCount = 0;
+            string[] rejectLog = new string[lines.Length > 0 ? lines.Length : 1];
+
+            bool checkedFirstNonEmpty = false;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int lineNumber = i + 1;
+                string rawLine = lines[i];
+
+                if (string.IsNullOrWhiteSpace(rawLine))
+                {
+                    continue;
+                }
+
+                readLines++;
+                string[] parts = SplitCsvLine(rawLine, CsvSeparator);
+
+                if (!checkedFirstNonEmpty)
+                {
+                    checkedFirstNonEmpty = true;
+                    string firstField = parts.Length > 0 ? Normalize(parts[0]) : "";
+                    if (!int.TryParse(firstField, out _))
+                    {
+                        Console.WriteLine($"Рядок {lineNumber} розпізнано як заголовок — пропущено.");
+                        continue;
+                    }
+                }
+
+                if (parts.Length != 9)
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: полів {parts.Length} замість 9";
+                    rejectedCount++;
+                    continue;
+                }
+
+                if (!int.TryParse(Normalize(parts[0]), out int parsedId) || parsedId <= 0)
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: «{Normalize(parts[0])}» не є коректним номером";
+                    rejectedCount++;
+                    continue;
+                }
+
+                string contract = Normalize(parts[1]);
+                string lastName = Normalize(parts[2]);
+                string language = Normalize(parts[3]);
+                string group = Normalize(parts[5]);
+
+                if (contract.Length == 0 || lastName.Length == 0 || language.Length == 0 || group.Length == 0)
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: порожнє обов'язкове текстове поле";
+                    rejectedCount++;
+                    continue;
+                }
+
+                int resolvedLevel = ResolveLevelCodeFromCsv(parts[4], catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                if (resolvedLevel < 0)
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: невідомий або некоректний рівень «{Normalize(parts[4])}»";
+                    rejectedCount++;
+                    continue;
+                }
+
+                string[] dateFormats = { "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd" };
+                if (!DateTime.TryParseExact(Normalize(parts[6]), dateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedDate))
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: дата «{Normalize(parts[6])}» некоректна або не існує";
+                    rejectedCount++;
+                    continue;
+                }
+
+                if (!int.TryParse(Normalize(parts[7]), out int parsedMonths) || parsedMonths < 1 || parsedMonths > 24)
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: кількість місяців «{Normalize(parts[7])}» поза діапазоном 1..24";
+                    rejectedCount++;
+                    continue;
+                }
+
+                string scoreText = Normalize(parts[8]).Replace(',', '.');
+                if (!double.TryParse(scoreText, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsedScore) || parsedScore < 0.0 || parsedScore > 100.0)
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: бал «{Normalize(parts[8])}» поза діапазоном 0..100";
+                    rejectedCount++;
+                    continue;
+                }
+
+                if (count >= capacity)
+                {
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: перевищено місткість сховища ({capacity})";
+                    rejectedCount++;
+                    continue;
+                }
+
+                ids[count] = parsedId;
+                contractNumbers[count] = contract;
+                lastNames[count] = lastName;
+                languages[count] = language;
+                levelCodes[count] = resolvedLevel;
+                groups[count] = group;
+                startDates[count] = parsedDate;
+                paidMonths[count] = parsedMonths;
+                currentScores[count] = parsedScore;
+
+                if (parsedId >= nextId)
+                {
+                    nextId = parsedId + 1;
+                }
+
+                count++;
+                acceptedCount++;
+            }
+
+            Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Прочитано рядків: {readLines}");
+            Console.WriteLine($"Прийнято: {acceptedCount}");
+            Console.WriteLine($"Відкинуто: {rejectedCount}");
+            for (int r = 0; r < rejectedCount; r++)
+            {
+                Console.WriteLine("  " + rejectLog[r]);
+            }
+
+            return acceptedCount > 0;
+        }
+
+        static void CsvMenu(
+            string currentRole,
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            ref int catCount,
+            ref int nextCatId,
+            int catCapacity,
+            ref bool hasUnsavedChanges)
+        {
+            if (!HasRole(currentRole, "адміністратор"))
+            {
+                Console.WriteLine("Доступ заборонено: робота з CSV доступна лише адміністратору.");
+                return;
+            }
+
+            Console.WriteLine("=== Обмін даними у форматі CSV ===");
+            Console.WriteLine("1 — експортувати записи у listeners.csv");
+            Console.WriteLine("2 — імпортувати записи з listeners.csv");
+            Console.Write("Ваш вибір: ");
+            string choice = Normalize(Console.ReadLine());
+            Console.WriteLine();
+
+            if (choice == "1")
+            {
+                ExportListenersToCsv(
+                    currentRole,
+                    ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
+                    catIds, catNames, catCount);
+            }
+            else if (choice == "2")
+            {
+                if (ImportListenersFromCsv(
+                    currentRole,
+                    ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                    ref count, ref nextId, capacity,
+                    catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity))
+                {
+                    hasUnsavedChanges = true;
+                }
+            }
+            else
+            {
+                Console.WriteLine("Некоректний вибір.");
             }
         }
 
@@ -1023,7 +1372,7 @@ namespace LanguageCourses
                 Console.WriteLine("6 — видалити запис");
                 Console.WriteLine("7 — зберегти у файл");
                 Console.WriteLine("8 — завантажити з файлу");
-                Console.WriteLine("9 — експорт у CSV");
+                Console.WriteLine("9 — експорт та імпорт CSV");
                 Console.WriteLine("10 — довідник рівнів");
                 Console.WriteLine("11 — заповнити тестовими записами");
                 Console.WriteLine("12 — дослідження кодування символів");
@@ -1146,10 +1495,12 @@ namespace LanguageCourses
                 }
                 else if (isAdmin && choice == "9")
                 {
-                    ExportListenersToCsv(
+                    CsvMenu(
                         role,
-                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
-                        catIds, catNames, catCount);
+                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                        ref count, ref nextId, capacity,
+                        catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity,
+                        ref hasUnsavedChanges);
                     Pause();
                 }
                 else if (isAdmin && choice == "10")
