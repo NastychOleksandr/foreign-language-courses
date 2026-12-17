@@ -39,6 +39,10 @@ namespace LanguageCourses
                         HandleAddValue(values, ref count);
                         Pause();
                         break;
+                    case "5":
+                        HandleRemoveValue(values, ref count);
+                        Pause();
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -59,7 +63,8 @@ namespace LanguageCourses
             Console.WriteLine("1 — довідка про предметну область");
             Console.WriteLine("2 — табулювання вартості навчання зі знижкою");
             Console.WriteLine("3 — таблиця відвідуваності за групами та днями");
-            Console.WriteLine("4 — додати значення до масиву");
+            Console.WriteLine("4 — додати значення");
+            Console.WriteLine("5 — видалити за номером");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -136,12 +141,95 @@ namespace LanguageCourses
         static void HandleAddValue(double[] values, ref int count)
         {
             int previousCount = count;
-            double newValue = ReadDouble("Введіть числове значення (наприклад, бал слухача 0-100): ", 0.0, 100.0);
+            double newValue = ReadDouble("Введіть числове значення (0-100): ", 0.0, 100.0);
             AddValue(values, ref count, newValue, values.Length);
 
             if (count != previousCount)
             {
-                Console.WriteLine($"Додано значення {newValue:F2}. Лічильник у Main змінився з {previousCount} на {count}.");
+                Console.WriteLine($"Додано значення {newValue:F2}. Поточний count у Main: {count}.");
+            }
+        }
+
+        static void PrintScoresTable(double[] values, int count)
+        {
+            if (count <= 0)
+            {
+                Console.WriteLine("Масив порожній, немає елементів для виведення.");
+                return;
+            }
+
+            Console.WriteLine($"{"№",6} | {"Значення",12}");
+            Console.WriteLine(new string('-', 23));
+
+            for (int i = 0; i < count; i++)
+            {
+                Console.WriteLine($"{i + 1,6} | {values[i],12:F2}");
+            }
+        }
+
+        static bool FindMaxScore(double[] values, int count, out double maxValue, out int maxIndex)
+        {
+            if (count <= 0)
+            {
+                maxValue = 0.0;
+                maxIndex = -1;
+                return false;
+            }
+
+            maxValue = values[0];
+            maxIndex = 0;
+
+            for (int i = 1; i < count; i++)
+            {
+                if (values[i] > maxValue)
+                {
+                    maxValue = values[i];
+                    maxIndex = i;
+                }
+            }
+
+            return true;
+        }
+
+        static void RemoveAt(double[] values, ref int count, int index)
+        {
+            if (index < 0 || index >= count)
+            {
+                Console.WriteLine("Помилка: некоректний номер елемента. Змін не внесено.");
+                return;
+            }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                values[i] = values[i + 1];
+            }
+
+            values[count - 1] = 0.0;
+            count--;
+        }
+
+        static void HandleRemoveValue(double[] values, ref int count)
+        {
+            if (count <= 0)
+            {
+                Console.WriteLine("Масив порожній, видаляти нічого.");
+                return;
+            }
+
+            PrintScoresTable(values, count);
+            Console.Write("Введіть номер елемента для видалення (1-" + count + "): ");
+            string raw = Console.ReadLine();
+            int index = int.TryParse(raw != null ? raw.Trim() : string.Empty, out int userNumber)
+                ? userNumber - 1
+                : -1;
+
+            int beforeCount = count;
+            RemoveAt(values, ref count, index);
+
+            if (count < beforeCount)
+            {
+                Console.WriteLine($"Елемент видалено. Залишилось елементів: {count}.");
+                PrintScoresTable(values, count);
             }
         }
 
