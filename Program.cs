@@ -11,6 +11,8 @@ namespace LanguageCourses
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
 
+            double[] values = new double[100];
+            int count = 0;
             bool running = true;
 
             while (running)
@@ -33,6 +35,10 @@ namespace LanguageCourses
                         ShowAttendanceMatrix();
                         Pause();
                         break;
+                    case "4":
+                        HandleAddValue(values, ref count);
+                        Pause();
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -53,6 +59,7 @@ namespace LanguageCourses
             Console.WriteLine("1 — довідка про предметну область");
             Console.WriteLine("2 — табулювання вартості навчання зі знижкою");
             Console.WriteLine("3 — таблиця відвідуваності за групами та днями");
+            Console.WriteLine("4 — додати значення до масиву");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -111,6 +118,30 @@ namespace LanguageCourses
                     }
                 }
                 Console.WriteLine($"Помилка: введіть число в межах від {min} до {max}.");
+            }
+        }
+
+        static void AddValue(double[] values, ref int count, double newValue, int capacity)
+        {
+            if (count >= capacity)
+            {
+                Console.WriteLine("Помилка: масив заповнений, нових значень додати не можна.");
+                return;
+            }
+
+            values[count] = newValue;
+            count++;
+        }
+
+        static void HandleAddValue(double[] values, ref int count)
+        {
+            int previousCount = count;
+            double newValue = ReadDouble("Введіть числове значення (наприклад, бал слухача 0-100): ", 0.0, 100.0);
+            AddValue(values, ref count, newValue, values.Length);
+
+            if (count != previousCount)
+            {
+                Console.WriteLine($"Додано значення {newValue:F2}. Лічильник у Main змінився з {previousCount} на {count}.");
             }
         }
 
