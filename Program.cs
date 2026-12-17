@@ -44,6 +44,10 @@ namespace LanguageCourses
                         Pause();
                         break;
                     case "3":
+                        SearchMenu(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
+                        Pause();
+                        break;
+                    case "8":
                         SeedSampleListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity);
                         Pause();
                         break;
@@ -66,7 +70,8 @@ namespace LanguageCourses
             Console.WriteLine("=== Курси іноземних мов ===");
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
-            Console.WriteLine("3 — заповнити тестовими записами");
+            Console.WriteLine("3 — знайти за умовою");
+            Console.WriteLine("8 — заповнити тестовими записами");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -92,6 +97,17 @@ namespace LanguageCourses
             }
         }
 
+        static string ReadOptionalText(string prompt, string currentValue)
+        {
+            Console.Write($"{prompt} [{currentValue}]: ");
+            string input = Console.ReadLine();
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                return currentValue;
+            }
+            return input.Trim();
+        }
+
         static int ReadInt(string prompt, int min, int max)
         {
             while (true)
@@ -104,6 +120,24 @@ namespace LanguageCourses
                     return value;
                 }
                 Console.WriteLine($"Помилка: введіть ціле число від {min} до {max}.");
+            }
+        }
+
+        static int ReadOptionalInt(string prompt, int min, int max, int currentValue)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    return currentValue;
+                }
+                if (int.TryParse(input.Trim(), out int value) && value >= min && value <= max)
+                {
+                    return value;
+                }
+                Console.WriteLine($"Помилка: введіть ціле число від {min} до {max} або натисніть Enter.");
             }
         }
 
@@ -126,6 +160,26 @@ namespace LanguageCourses
             }
         }
 
+        static double ReadOptionalDouble(string prompt, double min, double max, double currentValue)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue:F2}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    return currentValue;
+                }
+                string normalized = input.Trim().Replace(',', '.');
+                if (double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                    && value >= min && value <= max)
+                {
+                    return value;
+                }
+                Console.WriteLine($"Помилка: введіть число від {min} до {max} або натисніть Enter.");
+            }
+        }
+
         static DateTime ReadDate(string prompt)
         {
             string[] formats = { "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd" };
@@ -144,6 +198,60 @@ namespace LanguageCourses
                 }
                 Console.WriteLine("Помилка: введіть дату у форматі дд.мм.рррр (наприклад, 01.09.2026).");
             }
+        }
+
+        static DateTime ReadOptionalDate(string prompt, DateTime currentValue)
+        {
+            string[] formats = { "dd.MM.yyyy", "d.M.yyyy", "yyyy-MM-dd" };
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue:dd.MM.yyyy}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    return currentValue;
+                }
+                if (DateTime.TryParseExact(
+                    input.Trim(),
+                    formats,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out DateTime date))
+                {
+                    return date;
+                }
+                Console.WriteLine("Помилка: введіть дату у форматі дд.мм.рррр або натисніть Enter.");
+            }
+        }
+
+        static void PrintTableHeader()
+        {
+            Console.WriteLine($"{"№",3} {"Договір",-10} {"Прізвище",-14} {"Мова",-12} {"Рівень",6} {"Група",-12} {"Початок",10} {"Міс.",4} {"Бал",7}");
+            Console.WriteLine(new string('-', 86));
+        }
+
+        static void PrintListenerRow(
+            int index,
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores)
+        {
+            Console.WriteLine(
+                $"{ids[index],3} " +
+                $"{contractNumbers[index],-10} " +
+                $"{lastNames[index],-14} " +
+                $"{languages[index],-12} " +
+                $"{levelCodes[index],6} " +
+                $"{groups[index],-12} " +
+                $"{startDates[index].ToString("dd.MM.yyyy"),10} " +
+                $"{paidMonths[index],4} " +
+                $"{currentScores[index],7:F2}");
         }
 
         static void AppendRecord(
@@ -271,59 +379,130 @@ namespace LanguageCourses
             Console.WriteLine($"Додано готових записів: {added}. Усього в сховищі: {count}.");
         }
 
-        static double CalculateGroupAverageScore(string[] groups, double[] currentScores, int count, string targetGroup)
+        static void SearchByTextSubstring(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count,
+            string query)
         {
-            if (count <= 0)
-            {
-                return 0.0;
-            }
-
-            double sum = 0.0;
-            int matched = 0;
+            int matches = 0;
+            bool headerPrinted = false;
 
             for (int i = 0; i < count; i++)
             {
-                if (groups[i] == targetGroup)
+                if (lastNames[i].Contains(query) || languages[i].Contains(query) || groups[i].Contains(query))
                 {
-                    sum += currentScores[i];
-                    matched++;
+                    if (!headerPrinted)
+                    {
+                        PrintTableHeader();
+                        headerPrinted = true;
+                    }
+                    PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores);
+                    matches++;
                 }
             }
 
-            return matched > 0 ? sum / matched : 0.0;
+            if (matches == 0)
+            {
+                Console.WriteLine($"За запитом \"{query}\" записів не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine($"\nЗнайдено записів: {matches}.");
+            }
         }
 
-        static void PrintGroupAverages(string[] groups, double[] currentScores, int count)
+        static void SearchByScoreRange(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count,
+            double minScore,
+            double maxScore)
+        {
+            int matches = 0;
+            bool headerPrinted = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (currentScores[i] >= minScore && currentScores[i] <= maxScore)
+                {
+                    if (!headerPrinted)
+                    {
+                        PrintTableHeader();
+                        headerPrinted = true;
+                    }
+                    PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores);
+                    matches++;
+                }
+            }
+
+            if (matches == 0)
+            {
+                Console.WriteLine($"Записів з балом у діапазоні [{minScore:F2}; {maxScore:F2}] не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine($"\nЗнайдено записів у діапазоні: {matches}.");
+            }
+        }
+
+        static void SearchMenu(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count)
         {
             if (count <= 0)
             {
+                Console.WriteLine("Сховище порожнє. Пошук неможливий.");
                 return;
             }
 
-            Console.WriteLine("Середній бал по кожній групі:");
+            Console.WriteLine("Оберіть тип пошуку:");
+            Console.WriteLine("1 — за частиною тексту (прізвище, мова або група)");
+            Console.WriteLine("2 — за діапазоном поточного балу");
+            Console.Write("Ваш вибір: ");
+            string mode = Console.ReadLine();
 
-            string[] printedGroups = new string[count];
-            int printedCount = 0;
-
-            for (int i = 0; i < count; i++)
+            if (mode == "1")
             {
-                bool alreadyPrinted = false;
-                for (int j = 0; j < printedCount; j++)
+                string query = ReadNonEmptyText("Введіть фрагмент тексту для пошуку: ");
+                SearchByTextSubstring(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, query);
+            }
+            else if (mode == "2")
+            {
+                double fromScore = ReadDouble("Нижня межа балу (0–100): ", 0.0, 100.0);
+                double toScore = ReadDouble("Верхня межа балу (0–100): ", 0.0, 100.0);
+                if (fromScore > toScore)
                 {
-                    if (printedGroups[j] == groups[i])
-                    {
-                        alreadyPrinted = true;
-                        break;
-                    }
+                    Console.WriteLine("Помилка: нижня межа не може бути більшою за верхню.");
+                    return;
                 }
-
-                if (!alreadyPrinted)
-                {
-                    printedGroups[printedCount] = groups[i];
-                    printedCount++;
-                    double avg = CalculateGroupAverageScore(groups, currentScores, count, groups[i]);
-                    Console.WriteLine($"  {groups[i],-12}: {avg:F2}");
-                }
+                SearchByScoreRange(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, fromScore, toScore);
+            }
+            else
+            {
+                Console.WriteLine("Некоректний вибір режиму пошуку.");
             }
         }
 
@@ -345,25 +524,12 @@ namespace LanguageCourses
                 return;
             }
 
-            Console.WriteLine($"{"№",3} {"Договір",-10} {"Прізвище",-14} {"Мова",-12} {"Рівень",6} {"Група",-12} {"Початок",10} {"Міс.",4} {"Бал",7}");
-            Console.WriteLine(new string('-', 86));
-
+            PrintTableHeader();
             for (int i = 0; i < count; i++)
             {
-                Console.WriteLine(
-                    $"{ids[i],3} " +
-                    $"{contractNumbers[i],-10} " +
-                    $"{lastNames[i],-14} " +
-                    $"{languages[i],-12} " +
-                    $"{levelCodes[i],6} " +
-                    $"{groups[i],-12} " +
-                    $"{startDates[i].ToString("dd.MM.yyyy"),10} " +
-                    $"{paidMonths[i],4} " +
-                    $"{currentScores[i],7:F2}");
+                PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores);
             }
-
             Console.WriteLine($"\nЗаписів: {count}.");
-            PrintGroupAverages(groups, currentScores, count);
         }
     }
 }
