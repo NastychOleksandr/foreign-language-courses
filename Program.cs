@@ -8,6 +8,7 @@ namespace LanguageCourses
     {
         const int Capacity = 100;
         const int CatCapacity = 20;
+        const int UserCapacity = 30;
 
         static void Main(string[] args)
         {
@@ -32,6 +33,17 @@ namespace LanguageCourses
             bool[] catActive = new bool[CatCapacity];
             int catCount = 0;
             int nextCatId = 1;
+
+            int[] userIds = new int[UserCapacity];
+            string[] logins = new string[UserCapacity];
+            int[] passwordHashes = new int[UserCapacity];
+            string[] fullNames = new string[UserCapacity];
+            string[] roles = new string[UserCapacity];
+            bool[] userActive = new bool[UserCapacity];
+            int userCount = 0;
+            int nextUserId = 1;
+
+            EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
 
             bool running = true;
 
@@ -78,6 +90,10 @@ namespace LanguageCourses
                             catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity);
                         Pause();
                         break;
+                    case "9":
+                        RunEncodingLab();
+                        Pause();
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -89,6 +105,119 @@ namespace LanguageCourses
             }
 
             Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static void EnsureDefaultAdmin(
+            int[] userIds,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] userActive,
+            ref int userCount,
+            ref int nextUserId,
+            int userCapacity)
+        {
+            if (userCount > 0 || userCapacity <= 0)
+            {
+                return;
+            }
+
+            userIds[userCount] = nextUserId;
+            logins[userCount] = "admin";
+            passwordHashes[userCount] = PasswordHash("admin123");
+            fullNames[userCount] = "Адміністратор Системи";
+            roles[userCount] = "адміністратор";
+            userActive[userCount] = true;
+
+            userCount++;
+            nextUserId++;
+        }
+
+        static int PasswordHash(string password)
+        {
+            if (password == null)
+            {
+                password = "";
+            }
+
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];
+            }
+            return hash;
+        }
+
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+                    continue;
+                }
+
+                password += key.KeyChar;
+                Console.Write("*");
+            }
+        }
+
+        static void RunEncodingLab()
+        {
+            Console.Write("Введіть рядок для дослідження: ");
+            string text = Console.ReadLine() ?? "";
+            InspectEncoding(text);
+        }
+
+        static void InspectEncoding(string text)
+        {
+            if (text == null)
+            {
+                text = "";
+            }
+
+            Console.WriteLine($"\n{Fit("Символ", 10)} | {Fit("Код", 10)} | {Fit("Байт UTF-8", 12)}");
+            Console.WriteLine(new string('-', 38));
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    int codePoint = char.ConvertToUtf32(text[i], text[i + 1]);
+                    string pair = text.Substring(i, 2);
+                    int utf8Bytes = Encoding.UTF8.GetByteCount(pair);
+                    Console.WriteLine($"{Fit(pair, 10)} | {codePoint,10} | {utf8Bytes,12}");
+                    i++;
+                }
+                else
+                {
+                    char ch = text[i];
+                    int code = (int)ch;
+                    int utf8Bytes = Encoding.UTF8.GetByteCount(ch.ToString());
+                    Console.WriteLine($"{Fit(ch.ToString(), 10)} | {code,10} | {utf8Bytes,12}");
+                }
+            }
+
+            int charCount = text.Length;
+            int byteCount = Encoding.UTF8.GetByteCount(text);
+            Console.WriteLine(new string('-', 38));
+            Console.WriteLine($"Символів (Length): {charCount}, байтів у UTF-8: {byteCount}");
         }
 
         static void ShowMenu()
@@ -103,6 +232,7 @@ namespace LanguageCourses
             Console.WriteLine("6 — зведена таблиця");
             Console.WriteLine("7 — довідник рівнів");
             Console.WriteLine("8 — заповнити тестовими записами");
+            Console.WriteLine("9 — дослідження кодування символів");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
