@@ -44,21 +44,27 @@ namespace LanguageCourses
             int userCount = 0;
             int nextUserId = 1;
 
+            bool hasUnsavedChanges = false;
+
             PrintDataPaths();
             LoadAllData(
                 ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
                 ref count, ref nextId, Capacity,
                 catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity,
-                userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+                userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity,
+                ref hasUnsavedChanges);
 
-            EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+            EnsureDefaultAdmin(
+                userIds, logins, passwordHashes, fullNames, roles, userActive,
+                ref userCount, ref nextUserId, UserCapacity, ref hasUnsavedChanges);
 
             bool appRunning = true;
 
             while (appRunning)
             {
                 Console.Clear();
-                Console.WriteLine("=== Курси іноземних мов ===");
+                string dirtyBanner = hasUnsavedChanges ? " [є незбережені зміни]" : "";
+                Console.WriteLine($"=== Курси іноземних мов{dirtyBanner} ===");
                 Console.WriteLine("1 — увійти");
                 Console.WriteLine("2 — зареєструватися");
                 Console.WriteLine("0 — вихід");
@@ -68,11 +74,22 @@ namespace LanguageCourses
 
                 if (authChoice == "0")
                 {
-                    appRunning = false;
+                    if (ConfirmExitIfUnsaved(
+                        hasUnsavedChanges,
+                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
+                        catIds, catNames, catActive, catCount,
+                        userIds, logins, passwordHashes, fullNames, roles, userActive, userCount,
+                        ref hasUnsavedChanges))
+                    {
+                        appRunning = false;
+                    }
                 }
                 else if (authChoice == "2")
                 {
-                    RegisterUser(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+                    if (RegisterUser(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity))
+                    {
+                        hasUnsavedChanges = true;
+                    }
                     Pause();
                 }
                 else if (authChoice == "1")
@@ -110,7 +127,8 @@ namespace LanguageCourses
                             userActive,
                             ref userCount,
                             ref nextUserId,
-                            UserCapacity);
+                            UserCapacity,
+                            ref hasUnsavedChanges);
                     }
                     else
                     {
@@ -528,7 +546,7 @@ namespace LanguageCourses
             }
         }
 
-        static bool SaveAllData(
+        static void SaveAllData(
             int[] ids,
             string[] contractNumbers,
             string[] lastNames,
@@ -549,12 +567,22 @@ namespace LanguageCourses
             string[] fullNames,
             string[] roles,
             bool[] userActive,
-            int userCount)
+            int userCount,
+            ref bool hasUnsavedChanges)
         {
             bool okLevels = SaveLevelsToFile(catIds, catNames, catActive, catCount);
             bool okListeners = SaveListenersToFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
             bool okUsers = SaveUsersToFile(userIds, logins, passwordHashes, fullNames, roles, userActive, userCount);
-            return okLevels && okListeners && okUsers;
+
+            if (okLevels && okListeners && okUsers)
+            {
+                hasUnsavedChanges = false;
+                Console.WriteLine("Усі дані збережено.");
+            }
+            else
+            {
+                Console.WriteLine("Збереження виконано не повністю.");
+            }
         }
 
         static void LoadAllData(
@@ -584,11 +612,64 @@ namespace LanguageCourses
             bool[] userActive,
             ref int userCount,
             ref int nextUserId,
-            int userCapacity)
+            int userCapacity,
+            ref bool hasUnsavedChanges)
         {
             LoadLevelsFromFile(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
             LoadListenersFromFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, catIds, catCount);
             LoadUsersFromFile(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, userCapacity);
+            hasUnsavedChanges = false;
+        }
+
+        static bool ConfirmExitIfUnsaved(
+            bool hasUnsavedChanges,
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            int catCount,
+            int[] userIds,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] userActive,
+            int userCount,
+            ref bool dirtyFlag)
+        {
+            if (!hasUnsavedChanges)
+            {
+                return true;
+            }
+
+            Console.Write("Є незбережені зміни. Зберегти перед виходом? (так/ні): ");
+            string answer = Normalize(Console.ReadLine()).ToLower();
+            if (answer == "так" || answer == "т")
+            {
+                SaveAllData(
+                    ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
+                    catIds, catNames, catActive, catCount,
+                    userIds, logins, passwordHashes, fullNames, roles, userActive, userCount,
+                    ref dirtyFlag);
+                return !dirtyFlag;
+            }
+            if (answer == "ні" || answer == "н")
+            {
+                return true;
+            }
+
+            Console.WriteLine("Вихід скасовано.");
+            Pause();
+            return false;
         }
 
         static void EnsureDefaultAdmin(
@@ -600,7 +681,8 @@ namespace LanguageCourses
             bool[] userActive,
             ref int userCount,
             ref int nextUserId,
-            int userCapacity)
+            int userCapacity,
+            ref bool hasUnsavedChanges)
         {
             for (int i = 0; i < userCount; i++)
             {
@@ -624,6 +706,7 @@ namespace LanguageCourses
 
             userCount++;
             nextUserId++;
+            hasUnsavedChanges = true;
         }
 
         static bool RegisterUser(
@@ -826,10 +909,11 @@ namespace LanguageCourses
             Console.WriteLine($"Символів (Length): {charCount}, байтів у UTF-8: {byteCount}");
         }
 
-        static void ShowRoleMenu(string role, string userInfo)
+        static void ShowRoleMenu(string role, string userInfo, bool hasUnsavedChanges)
         {
             Console.Clear();
-            Console.WriteLine($"=== Курси іноземних мов | {userInfo} | Роль: {role} ===");
+            string mark = hasUnsavedChanges ? " [є незбережені зміни]" : "";
+            Console.WriteLine($"=== Курси іноземних мов | {userInfo} | Роль: {role}{mark} ===");
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — знайти за умовою");
             Console.WriteLine("3 — зведена таблиця");
@@ -886,7 +970,8 @@ namespace LanguageCourses
             bool[] userActive,
             ref int userCount,
             ref int nextUserId,
-            int userCapacity)
+            int userCapacity,
+            ref bool hasUnsavedChanges)
         {
             string role = roles[currentUserIndex];
             bool isAdmin = HasRole(role, "адміністратор");
@@ -894,7 +979,7 @@ namespace LanguageCourses
 
             while (running)
             {
-                ShowRoleMenu(role, $"{fullNames[currentUserIndex]} [{logins[currentUserIndex]}]");
+                ShowRoleMenu(role, $"{fullNames[currentUserIndex]} [{logins[currentUserIndex]}]", hasUnsavedChanges);
                 string choice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
@@ -919,17 +1004,26 @@ namespace LanguageCourses
                 }
                 else if (isAdmin && choice == "4")
                 {
-                    AddListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, catIds, catNames, catActive, catCount);
+                    if (AddListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, catIds, catNames, catActive, catCount))
+                    {
+                        hasUnsavedChanges = true;
+                    }
                     Pause();
                 }
                 else if (isAdmin && choice == "5")
                 {
-                    EditListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catActive, catCount);
+                    if (EditListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catActive, catCount))
+                    {
+                        hasUnsavedChanges = true;
+                    }
                     Pause();
                 }
                 else if (isAdmin && choice == "6")
                 {
-                    DeleteListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count);
+                    if (DeleteListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count))
+                    {
+                        hasUnsavedChanges = true;
+                    }
                     Pause();
                 }
                 else if (isAdmin && choice == "7")
@@ -937,7 +1031,8 @@ namespace LanguageCourses
                     SaveAllData(
                         ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
                         catIds, catNames, catActive, catCount,
-                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, userCount);
+                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, userCount,
+                        ref hasUnsavedChanges);
                     Pause();
                 }
                 else if (isAdmin && choice == "8")
@@ -946,21 +1041,28 @@ namespace LanguageCourses
                         ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
                         ref count, ref nextId, capacity,
                         catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity,
-                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, userCapacity);
+                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, userCapacity,
+                        ref hasUnsavedChanges);
                     Pause();
                 }
                 else if (isAdmin && choice == "9")
                 {
-                    LevelsMenu(role, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                    if (LevelsMenu(role, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity))
+                    {
+                        hasUnsavedChanges = true;
+                    }
                     Pause();
                 }
                 else if (isAdmin && choice == "10")
                 {
-                    SeedSampleData(
+                    if (SeedSampleData(
                         role,
                         ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
                         ref count, ref nextId, capacity,
-                        catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                        catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity))
+                    {
+                        hasUnsavedChanges = true;
+                    }
                     Pause();
                 }
                 else if ((isAdmin && choice == "11") || (!isAdmin && choice == "4"))
@@ -970,7 +1072,10 @@ namespace LanguageCourses
                 }
                 else if ((isAdmin && choice == "12") || (!isAdmin && choice == "5"))
                 {
-                    ChangePassword(currentUserIndex, passwordHashes);
+                    if (ChangePassword(currentUserIndex, passwordHashes))
+                    {
+                        hasUnsavedChanges = true;
+                    }
                     Pause();
                 }
                 else
@@ -1254,19 +1359,19 @@ namespace LanguageCourses
             return "(невідомий)";
         }
 
-        static void AddLevelItem(int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity, string name)
+        static bool AddLevelItem(int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity, string name)
         {
             string normalizedName = Normalize(name);
             if (catCount >= catCapacity || normalizedName.Length == 0)
             {
-                return;
+                return false;
             }
 
             for (int i = 0; i < catCount; i++)
             {
                 if (string.Equals(catNames[i], normalizedName, StringComparison.OrdinalIgnoreCase))
                 {
-                    return;
+                    return false;
                 }
             }
 
@@ -1275,20 +1380,21 @@ namespace LanguageCourses
             catActive[catCount] = true;
             catCount++;
             nextCatId++;
+            return true;
         }
 
-        static void HandleAddLevel(string currentRole, int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity)
+        static bool HandleAddLevel(string currentRole, int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity)
         {
             if (!HasRole(currentRole, "адміністратор"))
             {
                 Console.WriteLine("Доступ заборонено: потрібна роль «адміністратор».");
-                return;
+                return false;
             }
 
             if (catCount >= catCapacity)
             {
                 Console.WriteLine("Довідник заповнений.");
-                return;
+                return false;
             }
 
             string name = ReadNonEmptyText("Назва рівня курсу: ");
@@ -1297,12 +1403,16 @@ namespace LanguageCourses
                 if (string.Equals(catNames[i], name, StringComparison.OrdinalIgnoreCase))
                 {
                     Console.WriteLine("Така назва рівня вже існує у довіднику.");
-                    return;
+                    return false;
                 }
             }
 
-            AddLevelItem(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity, name);
-            Console.WriteLine($"Додано рівень №{catIds[catCount - 1]}: {name}.");
+            if (AddLevelItem(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity, name))
+            {
+                Console.WriteLine($"Додано рівень №{catIds[catCount - 1]}: {name}.");
+                return true;
+            }
+            return false;
         }
 
         static void ShowAllLevels(int[] catIds, string[] catNames, bool[] catActive, int catCount)
@@ -1325,18 +1435,18 @@ namespace LanguageCourses
             Console.WriteLine($"\nПозицій у довіднику: {catCount}.");
         }
 
-        static void DisableLevelItem(string currentRole, int[] catIds, string[] catNames, bool[] catActive, int catCount)
+        static bool DisableLevelItem(string currentRole, int[] catIds, string[] catNames, bool[] catActive, int catCount)
         {
             if (!HasRole(currentRole, "адміністратор"))
             {
                 Console.WriteLine("Доступ заборонено: потрібна роль «адміністратор».");
-                return;
+                return false;
             }
 
             if (catCount <= 0)
             {
                 Console.WriteLine("Довідник порожній.");
-                return;
+                return false;
             }
 
             ShowAllLevels(catIds, catNames, catActive, catCount);
@@ -1345,17 +1455,18 @@ namespace LanguageCourses
             if (idx == -1)
             {
                 Console.WriteLine($"Рівня з кодом {code} не знайдено.");
-                return;
+                return false;
             }
 
             if (!catActive[idx])
             {
                 Console.WriteLine($"Рівень \"{catNames[idx]}\" вже вимкнений.");
-                return;
+                return false;
             }
 
             catActive[idx] = false;
             Console.WriteLine($"Рівень \"{catNames[idx]}\" вимкнено (історичні записи збережено).");
+            return true;
         }
 
         static int SelectActiveLevelCode(int[] catIds, string[] catNames, bool[] catActive, int catCount, int? currentCode)
@@ -1418,12 +1529,12 @@ namespace LanguageCourses
             }
         }
 
-        static void LevelsMenu(string currentRole, int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity)
+        static bool LevelsMenu(string currentRole, int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity)
         {
             if (!HasRole(currentRole, "адміністратор"))
             {
                 Console.WriteLine("Доступ заборонено: керування довідником доступне лише адміністратору.");
-                return;
+                return false;
             }
 
             Console.WriteLine("=== Довідник рівнів курсів ===");
@@ -1438,16 +1549,14 @@ namespace LanguageCourses
             {
                 case "1":
                     ShowAllLevels(catIds, catNames, catActive, catCount);
-                    break;
+                    return false;
                 case "2":
-                    HandleAddLevel(currentRole, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
-                    break;
+                    return HandleAddLevel(currentRole, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
                 case "3":
-                    DisableLevelItem(currentRole, catIds, catNames, catActive, catCount);
-                    break;
+                    return DisableLevelItem(currentRole, catIds, catNames, catActive, catCount);
                 default:
                     Console.WriteLine("Некоректний вибір у довіднику.");
-                    break;
+                    return false;
             }
         }
 
@@ -1692,7 +1801,7 @@ namespace LanguageCourses
             nextId++;
         }
 
-        static void AddListener(
+        static bool AddListener(
             string currentRole,
             int[] ids,
             string[] contractNumbers,
@@ -1714,19 +1823,19 @@ namespace LanguageCourses
             if (!HasRole(currentRole, "адміністратор"))
             {
                 Console.WriteLine("Доступ заборонено: додавати записи може лише адміністратор.");
-                return;
+                return false;
             }
 
             if (count >= capacity)
             {
                 Console.WriteLine("Сховище заповнене. Додати новий запис неможливо.");
-                return;
+                return false;
             }
 
             int selectedLevelCode = SelectActiveLevelCode(catIds, catNames, catActive, catCount, null);
             if (selectedLevelCode < 0)
             {
-                return;
+                return false;
             }
 
             string contract = ReadNonEmptyText("Номер договору: ");
@@ -1739,9 +1848,10 @@ namespace LanguageCourses
 
             AppendRecord(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, contract, lastName, language, selectedLevelCode, group, startDate, months, score);
             Console.WriteLine($"Додано запис №{ids[count - 1]} (договір {contract}).");
+            return true;
         }
 
-        static void SeedSampleData(
+        static bool SeedSampleData(
             string currentRole,
             int[] ids,
             string[] contractNumbers,
@@ -1765,7 +1875,7 @@ namespace LanguageCourses
             if (!HasRole(currentRole, "адміністратор"))
             {
                 Console.WriteLine("Доступ заборонено: заповнювати тестовими записами може лише адміністратор.");
-                return;
+                return false;
             }
 
             string[] defaultLevels = { "A1 Elementary", "A2 Pre-Intermediate", "B1 Intermediate", "B2 Upper-Intermediate" };
@@ -1797,7 +1907,7 @@ namespace LanguageCourses
                 if (count >= capacity)
                 {
                     Console.WriteLine($"Досягнуто ліміт сховища ({capacity}). Додано записів: {added}.");
-                    return;
+                    return added > 0;
                 }
 
                 AppendRecord(
@@ -1809,6 +1919,7 @@ namespace LanguageCourses
             }
 
             Console.WriteLine($"Довідник готовий ({catCount} рівнів). Додано записів: {added}. Усього: {count}.");
+            return added > 0;
         }
 
         static bool MatchesTextQuery(string source, string query, bool startsWithOnly)
@@ -1994,7 +2105,7 @@ namespace LanguageCourses
             }
         }
 
-        static void EditListener(
+        static bool EditListener(
             string currentRole,
             int[] ids,
             string[] contractNumbers,
@@ -2014,13 +2125,13 @@ namespace LanguageCourses
             if (!HasRole(currentRole, "адміністратор"))
             {
                 Console.WriteLine("Доступ заборонено: змінювати записи може лише адміністратор.");
-                return;
+                return false;
             }
 
             if (count <= 0)
             {
                 Console.WriteLine("Сховище порожнє. Змінювати нічого.");
-                return;
+                return false;
             }
 
             int targetId = ReadInt("Введіть номер запису для зміни: ", 1, int.MaxValue);
@@ -2028,7 +2139,7 @@ namespace LanguageCourses
             if (index == -1)
             {
                 Console.WriteLine($"Запису з номером {targetId} не знайдено.");
-                return;
+                return false;
             }
 
             Console.WriteLine($"Редагування запису №{ids[index]} (номер запису не змінюється):");
@@ -2042,6 +2153,7 @@ namespace LanguageCourses
             currentScores[index] = ReadOptionalDouble("Поточний бал (0–100)", 0.0, 100.0, currentScores[index]);
 
             Console.WriteLine($"Запис №{ids[index]} оновлено.");
+            return true;
         }
 
         static void ShiftLeftRecords(
@@ -2073,7 +2185,7 @@ namespace LanguageCourses
             count--;
         }
 
-        static void DeleteListener(
+        static bool DeleteListener(
             string currentRole,
             int[] ids,
             string[] contractNumbers,
@@ -2089,13 +2201,13 @@ namespace LanguageCourses
             if (!HasRole(currentRole, "адміністратор"))
             {
                 Console.WriteLine("Доступ заборонено: видаляти записи може лише адміністратор.");
-                return;
+                return false;
             }
 
             if (count <= 0)
             {
                 Console.WriteLine("Сховище порожнє. Видаляти нічого.");
-                return;
+                return false;
             }
 
             int targetId = ReadInt("Введіть номер запису для видалення: ", 1, int.MaxValue);
@@ -2103,7 +2215,7 @@ namespace LanguageCourses
             if (index == -1)
             {
                 Console.WriteLine($"Запису з номером {targetId} не знайдено.");
-                return;
+                return false;
             }
 
             Console.Write($"Справді видалити запис №{ids[index]} ({lastNames[index]}, договір {contractNumbers[index]})? (так/ні): ");
@@ -2111,11 +2223,12 @@ namespace LanguageCourses
             if (confirm != "так")
             {
                 Console.WriteLine("Видалення скасовано.");
-                return;
+                return false;
             }
 
             ShiftLeftRecords(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, index, ref count);
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
+            return true;
         }
 
         static void ShowAllListeners(
