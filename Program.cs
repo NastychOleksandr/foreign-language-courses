@@ -43,6 +43,10 @@ namespace LanguageCourses
                         AddListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity);
                         Pause();
                         break;
+                    case "3":
+                        SeedSampleListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity);
+                        Pause();
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -62,6 +66,7 @@ namespace LanguageCourses
             Console.WriteLine("=== Курси іноземних мов ===");
             Console.WriteLine("1 — показати всі записи");
             Console.WriteLine("2 — додати запис");
+            Console.WriteLine("3 — заповнити тестовими записами");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
         }
@@ -141,6 +146,47 @@ namespace LanguageCourses
             }
         }
 
+        static void AppendRecord(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            string contract,
+            string lastName,
+            string language,
+            int levelCode,
+            string group,
+            DateTime startDate,
+            int months,
+            double score)
+        {
+            if (count >= capacity)
+            {
+                return;
+            }
+
+            ids[count] = nextId;
+            contractNumbers[count] = contract;
+            lastNames[count] = lastName;
+            languages[count] = language;
+            levelCodes[count] = levelCode;
+            groups[count] = group;
+            startDates[count] = startDate;
+            paidMonths[count] = months;
+            currentScores[count] = score;
+
+            count++;
+            nextId++;
+        }
+
         static void AddListener(
             int[] ids,
             string[] contractNumbers,
@@ -170,20 +216,81 @@ namespace LanguageCourses
             int months = ReadInt("Оплачено місяців (1–24): ", 1, 24);
             double score = ReadDouble("Поточний бал (0–100): ", 0.0, 100.0);
 
-            ids[count] = nextId;
-            contractNumbers[count] = contract;
-            lastNames[count] = lastName;
-            languages[count] = language;
-            levelCodes[count] = levelCode;
-            groups[count] = group;
-            startDates[count] = startDate;
-            paidMonths[count] = months;
-            currentScores[count] = score;
-
-            count++;
-            nextId++;
-
+            AppendRecord(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, contract, lastName, language, levelCode, group, startDate, months, score);
             Console.WriteLine($"Додано запис №{ids[count - 1]} (договір {contract}).");
+        }
+
+        static void SeedSampleListeners(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity)
+        {
+            string[] sampleContracts = { "Д-101", "Д-102", "Д-103", "Д-104", "Д-105", "Д-106" };
+            string[] sampleLastNames = { "Коваленко", "Бондар", "Ткаченко", "Шевчук", "Мельник", "Кравченко" };
+            string[] sampleLanguages = { "Англійська", "Німецька", "Англійська", "Польська", "Німецька", "Англійська" };
+            int[] sampleLevels = { 2, 1, 3, 2, 2, 4 };
+            string[] sampleGroups = { "EN-B1-1", "DE-A1-1", "EN-B2-1", "PL-A2-1", "DE-A2-1", "EN-B1-1" };
+            DateTime[] sampleDates =
+            {
+                new DateTime(2026, 9, 1),
+                new DateTime(2026, 9, 3),
+                new DateTime(2026, 9, 5),
+                new DateTime(2026, 9, 7),
+                new DateTime(2026, 9, 10),
+                new DateTime(2026, 9, 1)
+            };
+            int[] sampleMonths = { 3, 2, 4, 2, 3, 3 };
+            double[] sampleScores = { 84.5, 76.0, 91.0, 82.0, 79.5, 88.5 };
+
+            int added = 0;
+            for (int i = 0; i < sampleContracts.Length; i++)
+            {
+                if (count >= capacity)
+                {
+                    Console.WriteLine($"Досягнуто ліміт сховища ({capacity}). Додано записів: {added}.");
+                    return;
+                }
+
+                AppendRecord(
+                    ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                    ref count, ref nextId, capacity,
+                    sampleContracts[i], sampleLastNames[i], sampleLanguages[i], sampleLevels[i],
+                    sampleGroups[i], sampleDates[i], sampleMonths[i], sampleScores[i]);
+                added++;
+            }
+
+            Console.WriteLine($"Додано готових записів: {added}. Усього в сховищі: {count}.");
+        }
+
+        static double CalculateGroupAverageScore(string[] groups, double[] currentScores, int count, string targetGroup)
+        {
+            if (count <= 0)
+            {
+                return 0.0;
+            }
+
+            double sum = 0.0;
+            int matched = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (groups[i] == targetGroup)
+                {
+                    sum += currentScores[i];
+                    matched++;
+                }
+            }
+
+            return matched > 0 ? sum / matched : 0.0;
         }
 
         static void ShowAllListeners(
@@ -222,6 +329,31 @@ namespace LanguageCourses
             }
 
             Console.WriteLine($"\nЗаписів: {count}.");
+            Console.WriteLine("Середній бал по кожній групі:");
+
+            string[] printedGroups = new string[count];
+            int printedCount = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                bool alreadyPrinted = false;
+                for (int j = 0; j < printedCount; j++)
+                {
+                    if (printedGroups[j] == groups[i])
+                    {
+                        alreadyPrinted = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyPrinted)
+                {
+                    printedGroups[printedCount] = groups[i];
+                    printedCount++;
+                    double avg = CalculateGroupAverageScore(groups, currentScores, count, groups[i]);
+                    Console.WriteLine($"  {groups[i],-12}: {avg:F2}");
+                }
+            }
         }
     }
 }
