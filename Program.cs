@@ -2728,12 +2728,11 @@ namespace LanguageCourses
 
         static void ShiftLeftRecords(
 
-            if (count <= 0 || index < 0 || index >= count)
-            {
-                return;
-            }
-
-            int[] ids,
+if (count <= 0 || index< 0 || index >= count)
+{
+    return;
+}
+int[] ids,
             string[] contractNumbers,
             string[] lastNames,
             string[] languages,
