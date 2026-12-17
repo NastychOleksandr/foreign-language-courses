@@ -63,6 +63,10 @@ namespace LanguageCourses
                         DeleteListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count);
                         Pause();
                         break;
+                    case "6":
+                        SummaryGridMenu(levelCodes, startDates, currentScores, count, catIds, catNames, catCount);
+                        Pause();
+                        break;
                     case "7":
                         LevelsMenu(catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity);
                         Pause();
@@ -96,6 +100,7 @@ namespace LanguageCourses
             Console.WriteLine("3 — знайти за умовою");
             Console.WriteLine("4 — змінити запис");
             Console.WriteLine("5 — видалити запис");
+            Console.WriteLine("6 — зведена таблиця");
             Console.WriteLine("7 — довідник рівнів");
             Console.WriteLine("8 — заповнити тестовими записами");
             Console.WriteLine("0 — вихід з програми");
@@ -448,6 +453,143 @@ namespace LanguageCourses
                     Console.WriteLine("Некоректний вибір у довіднику.");
                     break;
             }
+        }
+
+        static double[,] BuildSummaryGrid(
+            int[] levelCodes,
+            DateTime[] startDates,
+            double[] currentScores,
+            int count,
+            int[] catIds,
+            int catCount,
+            int mode)
+        {
+            double[,] grid = new double[catCount, 12];
+
+            for (int k = 0; k < count; k++)
+            {
+                int row = LevelIndexById(catIds, catCount, levelCodes[k]);
+                int col = startDates[k].Month - 1;
+                if (row >= 0 && col >= 0 && col < 12)
+                {
+                    if (mode == 1)
+                    {
+                        grid[row, col] += 1.0;
+                    }
+                    else
+                    {
+                        grid[row, col] += currentScores[k];
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        static void PrintSummaryGrid(double[,] grid, string[] catNames, int catCount, int mode)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            string modeLabel = mode == 1 ? "кількість записів" : "сума поточних балів";
+            Console.WriteLine($"=== Зведена таблиця по місяцях ({modeLabel}) ===");
+            Console.Write($"{"Рівень",-18} ");
+            for (int m = 1; m <= cols; m++)
+            {
+                Console.Write($"{m,6}");
+            }
+            Console.WriteLine($"{"Разом",8}");
+            Console.WriteLine(new string('-', 18 + 1 + cols * 6 + 8));
+
+            double[] colTotals = new double[cols];
+            double rowTotalsSum = 0.0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0.0;
+                Console.Write($"{catNames[i],-18} ");
+
+                for (int j = 0; j < cols; j++)
+                {
+                    double val = grid[i, j];
+                    rowTotal += val;
+                    colTotals[j] += val;
+
+                    if (mode == 1)
+                    {
+                        Console.Write($"{(int)val,6}");
+                    }
+                    else
+                    {
+                        Console.Write($"{val,6:F1}");
+                    }
+                }
+
+                if (mode == 1)
+                {
+                    Console.WriteLine($"{(int)rowTotal,8}");
+                }
+                else
+                {
+                    Console.WriteLine($"{rowTotal,8:F1}");
+                }
+
+                rowTotalsSum += rowTotal;
+            }
+
+            Console.WriteLine(new string('-', 18 + 1 + cols * 6 + 8));
+            Console.Write($"{"Разом",-18} ");
+            double colTotalsSum = 0.0;
+
+            for (int j = 0; j < cols; j++)
+            {
+                colTotalsSum += colTotals[j];
+                if (mode == 1)
+                {
+                    Console.Write($"{(int)colTotals[j],6}");
+                }
+                else
+                {
+                    Console.Write($"{colTotals[j],6:F1}");
+                }
+            }
+
+            if (mode == 1)
+            {
+                Console.WriteLine($"{(int)rowTotalsSum,8}");
+                Console.WriteLine($"\nПеревірка контрольних сум: сума підсумків рядків = {(int)rowTotalsSum}, сума підсумків стовпців = {(int)colTotalsSum}.");
+            }
+            else
+            {
+                Console.WriteLine($"{rowTotalsSum,8:F1}");
+                Console.WriteLine($"\nПеревірка контрольних сум: сума підсумків рядків = {rowTotalsSum:F2}, сума підсумків стовпців = {colTotalsSum:F2}.");
+            }
+        }
+
+        static void SummaryGridMenu(int[] levelCodes, DateTime[] startDates, double[] currentScores, int count, int[] catIds, string[] catNames, int catCount)
+        {
+            if (catCount <= 0)
+            {
+                Console.WriteLine("Довідник рівнів порожній: немає рядків для побудови зведеної таблиці.");
+                return;
+            }
+
+            if (count <= 0)
+            {
+                Console.WriteLine("Сховище записів порожнє: даних для зведеної таблиці немає.");
+                return;
+            }
+
+            Console.WriteLine("Оберіть режим зведеної таблиці:");
+            Console.WriteLine("1 — кількість записів");
+            Console.WriteLine("2 — сума числового поля (поточний бал)");
+            Console.Write("Ваш вибір: ");
+            string input = Console.ReadLine();
+            Console.WriteLine();
+
+            int mode = input == "2" ? 2 : 1;
+            double[,] grid = BuildSummaryGrid(levelCodes, startDates, currentScores, count, catIds, catCount, mode);
+            PrintSummaryGrid(grid, catNames, catCount, mode);
         }
 
         static int FindIndexById(int[] ids, int count, int targetId)
