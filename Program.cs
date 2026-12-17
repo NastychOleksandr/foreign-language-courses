@@ -124,7 +124,7 @@ namespace LanguageCourses
             return months * basePricePerMonth * (1.0 - discountPercent / 100.0);
         }
 
-        static void PrintTuitionTable(double startMonths, double endMonths, double step, double basePricePerMonth)
+        static void TabulateTuition(double startMonths, double endMonths, double step, double basePricePerMonth)
         {
             Console.WriteLine($"\nТабулювання вартості навчання (базова ціна: {basePricePerMonth:F2} грн/міс.)");
             Console.WriteLine("Знижка зростає на 2% за кожен місяць (максимум 30%).\n");
@@ -146,7 +146,7 @@ namespace LanguageCourses
             double toMonths = ReadDouble("Введіть кінцеву кількість місяців (від початкової до 24): ", fromMonths, 24.0);
             double step = ReadDouble("Введіть крок (0.1-6): ", 0.1, 6.0);
 
-            PrintTuitionTable(fromMonths, toMonths, step, basePricePerMonth);
+            TabulateTuition(fromMonths, toMonths, step, basePricePerMonth);
         }
 
         static void PrintAttendanceHeader(int cols)
@@ -177,6 +177,17 @@ namespace LanguageCourses
             return rowTotal;
         }
 
+        static void PrintAttendanceSummary(int[] colTotals, int grandTotal)
+        {
+            Console.WriteLine(new string('-', 12 + colTotals.Length * 10 + 12));
+            Console.Write($"{"Усього",12}");
+            for (int col = 0; col < colTotals.Length; col++)
+            {
+                Console.Write($"{colTotals[col],10}");
+            }
+            Console.WriteLine($"{grandTotal,12}");
+        }
+
         static void ShowAttendanceMatrix()
         {
             int rows = ReadInt("Введіть кількість груп (рядків, 1-15): ", 1, 15);
@@ -194,13 +205,7 @@ namespace LanguageCourses
                 grandTotal += PrintAttendanceRow(row, cols, colTotals);
             }
 
-            Console.WriteLine(new string('-', 12 + cols * 10 + 12));
-            Console.Write($"{"Усього",12}");
-            for (int col = 0; col < cols; col++)
-            {
-                Console.Write($"{colTotals[col],10}");
-            }
-            Console.WriteLine($"{grandTotal,12}");
+            PrintAttendanceSummary(colTotals, grandTotal);
         }
     }
 }
