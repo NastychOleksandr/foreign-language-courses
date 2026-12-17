@@ -392,6 +392,20 @@ namespace LanguageCourses
                 return false;
             }
 
+            Console.WriteLine("Оберіть поведінку імпорту:");
+            Console.WriteLine("1 — додати прочитані записи до наявних у сховищі");
+            Console.WriteLine("2 — замінити наявні записи у сховищі прочитаними з CSV");
+            Console.Write("Ваш вибір: ");
+            string modeChoice = Normalize(Console.ReadLine());
+            Console.WriteLine();
+
+            if (modeChoice != "1" && modeChoice != "2")
+            {
+                Console.WriteLine("Імпорт скасовано: обрано некоректний режим.");
+                return false;
+            }
+
+            bool replaceMode = modeChoice == "2";
             string path = PathTo("listeners.csv");
             string[] lines;
 
@@ -421,9 +435,36 @@ namespace LanguageCourses
                 return false;
             }
 
+            int[] tempIds = new int[capacity];
+            string[] tempContracts = new string[capacity];
+            string[] tempLastNames = new string[capacity];
+            string[] tempLanguages = new string[capacity];
+            int[] tempLevelCodes = new int[capacity];
+            string[] tempGroups = new string[capacity];
+            DateTime[] tempStartDates = new DateTime[capacity];
+            int[] tempPaidMonths = new int[capacity];
+            double[] tempScores = new double[capacity];
+
+            int tempCatIdsCount = catCount;
+            int[] workCatIds = new int[catCapacity];
+            string[] workCatNames = new string[catCapacity];
+            bool[] workCatActive = new bool[catCapacity];
+            for (int c = 0; c < catCount; c++)
+            {
+                workCatIds[c] = catIds[c];
+                workCatNames[c] = catNames[c];
+                workCatActive[c] = catActive[c];
+            }
+            int workNextCatId = nextCatId;
+
+            int startIndex = replaceMode ? 0 : count;
+            int currentTargetCount = startIndex;
+            int workNextId = replaceMode ? 1 : nextId;
+
             int readLines = 0;
             int acceptedCount = 0;
             int rejectedCount = 0;
+            int overflowCount = 0;
             string[] rejectLog = new string[lines.Length > 0 ? lines.Length : 1];
 
             bool checkedFirstNonEmpty = false;
@@ -478,7 +519,15 @@ namespace LanguageCourses
                     continue;
                 }
 
-                int resolvedLevel = ResolveLevelCodeFromCsv(parts[4], catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                int resolvedLevel = ResolveLevelCodeFromCsv(
+                    parts[4],
+                    workCatIds,
+                    workCatNames,
+                    workCatActive,
+                    ref tempCatIdsCount,
+                    ref workNextCatId,
+                    catCapacity);
+
                 if (resolvedLevel < 0)
                 {
                     rejectLog[rejectedCount] = $"рядок {lineNumber}: невідомий або некоректний рівень «{Normalize(parts[4])}»";
@@ -509,42 +558,105 @@ namespace LanguageCourses
                     continue;
                 }
 
-                if (count >= capacity)
+                if (currentTargetCount >= capacity)
                 {
-                    rejectLog[rejectedCount] = $"рядок {lineNumber}: перевищено місткість сховища ({capacity})";
+                    overflowCount++;
+                    rejectLog[rejectedCount] = $"рядок {lineNumber}: перевищено місткість сховища ({capacity}), запис лишився поза межами";
                     rejectedCount++;
                     continue;
                 }
 
-                ids[count] = parsedId;
-                contractNumbers[count] = contract;
-                lastNames[count] = lastName;
-                languages[count] = language;
-                levelCodes[count] = resolvedLevel;
-                groups[count] = group;
-                startDates[count] = parsedDate;
-                paidMonths[count] = parsedMonths;
-                currentScores[count] = parsedScore;
-
-                if (parsedId >= nextId)
+                int assignedId = replaceMode ? parsedId : workNextId;
+                if (!replaceMode)
                 {
-                    nextId = parsedId + 1;
+                    for (int k = 0; k < count; k++)
+                    {
+                        if (ids[k] == assignedId)
+                        {
+                            assignedId = workNextId;
+                            break;
+                        }
+                    }
                 }
 
-                count++;
+                tempIds[currentTargetCount] = assignedId;
+                tempContracts[currentTargetCount] = contract;
+                tempLastNames[currentTargetCount] = lastName;
+                tempLanguages[currentTargetCount] = language;
+                tempLevelCodes[currentTargetCount] = resolvedLevel;
+                tempGroups[currentTargetCount] = group;
+                tempStartDates[currentTargetCount] = parsedDate;
+                tempPaidMonths[currentTargetCount] = parsedMonths;
+                tempScores[currentTargetCount] = parsedScore;
+
+                if (assignedId >= workNextId)
+                {
+                    workNextId = assignedId + 1;
+                }
+
+                currentTargetCount++;
                 acceptedCount++;
             }
 
+            if (acceptedCount > 0 || replaceMode)
+            {
+                if (!replaceMode)
+                {
+                    for (int k = 0; k < count; k++)
+                    {
+                        tempIds[k] = ids[k];
+                        tempContracts[k] = contractNumbers[k];
+                        tempLastNames[k] = lastNames[k];
+                        tempLanguages[k] = languages[k];
+                        tempLevelCodes[k] = levelCodes[k];
+                        tempGroups[k] = groups[k];
+                        tempStartDates[k] = startDates[k];
+                        tempPaidMonths[k] = paidMonths[k];
+                        tempScores[k] = currentScores[k];
+                    }
+                }
+
+                for (int k = 0; k < currentTargetCount; k++)
+                {
+                    ids[k] = tempIds[k];
+                    contractNumbers[k] = tempContracts[k];
+                    lastNames[k] = tempLastNames[k];
+                    languages[k] = tempLanguages[k];
+                    levelCodes[k] = tempLevelCodes[k];
+                    groups[k] = tempGroups[k];
+                    startDates[k] = tempStartDates[k];
+                    paidMonths[k] = tempPaidMonths[k];
+                    currentScores[k] = tempScores[k];
+                }
+
+                for (int c = 0; c < tempCatIdsCount; c++)
+                {
+                    catIds[c] = workCatIds[c];
+                    catNames[c] = workCatNames[c];
+                    catActive[c] = workCatActive[c];
+                }
+
+                catCount = tempCatIdsCount;
+                nextCatId = workNextCatId;
+                count = currentTargetCount;
+                nextId = workNextId;
+            }
+
             Console.WriteLine("=== Звіт про імпорт CSV ===");
+            Console.WriteLine($"Режим: {(replaceMode ? "заміна сховища" : "додавання до наявних")}");
             Console.WriteLine($"Прочитано рядків: {readLines}");
             Console.WriteLine($"Прийнято: {acceptedCount}");
             Console.WriteLine($"Відкинуто: {rejectedCount}");
+            if (overflowCount > 0)
+            {
+                Console.WriteLine($"Увага: сховище вміщує максимум {capacity} записів. Завантажено скільки влазило; рядків поза межами місткості: {overflowCount}.");
+            }
             for (int r = 0; r < rejectedCount; r++)
             {
                 Console.WriteLine("  " + rejectLog[r]);
             }
 
-            return acceptedCount > 0;
+            return acceptedCount > 0 || replaceMode;
         }
 
         static void CsvMenu(
