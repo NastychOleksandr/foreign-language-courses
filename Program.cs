@@ -892,6 +892,21 @@ namespace LanguageCourses
             Console.WriteLine($"Довідник готовий ({catCount} рівнів). Додано записів: {added}. Усього: {count}.");
         }
 
+        static bool MatchesTextQuery(string source, string query, bool startsWithOnly)
+        {
+            if (source == null)
+            {
+                return false;
+            }
+
+            if (startsWithOnly)
+            {
+                return source.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return source.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         static void SearchByAllTextFields(
             int[] ids,
             string[] contractNumbers,
@@ -904,6 +919,7 @@ namespace LanguageCourses
             double[] currentScores,
             int count,
             string query,
+            bool startsWithOnly,
             int[] catIds,
             string[] catNames,
             int catCount)
@@ -916,23 +932,23 @@ namespace LanguageCourses
                 string levelTitle = LevelName(catIds, catNames, catCount, levelCodes[i]);
                 string matchedFields = "";
 
-                if (contractNumbers[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (MatchesTextQuery(contractNumbers[i], query, startsWithOnly))
                 {
                     matchedFields += "Договір, ";
                 }
-                if (lastNames[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (MatchesTextQuery(lastNames[i], query, startsWithOnly))
                 {
                     matchedFields += "Прізвище, ";
                 }
-                if (languages[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (MatchesTextQuery(languages[i], query, startsWithOnly))
                 {
                     matchedFields += "Мова, ";
                 }
-                if (levelTitle.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (MatchesTextQuery(levelTitle, query, startsWithOnly))
                 {
                     matchedFields += "Рівень, ";
                 }
-                if (groups[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (MatchesTextQuery(groups[i], query, startsWithOnly))
                 {
                     matchedFields += "Група, ";
                 }
@@ -1035,7 +1051,12 @@ namespace LanguageCourses
             if (mode == "1")
             {
                 string query = ReadNonEmptyText("Введіть фрагмент тексту для пошуку: ");
-                SearchByAllTextFields(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, query, catIds, catNames, catCount);
+                Console.WriteLine("Режим збігу:");
+                Console.WriteLine("1 — будь-де в рядку");
+                Console.WriteLine("2 — лише з початку значення");
+                string matchMode = Normalize(Console.ReadLine());
+                bool startsWithOnly = matchMode == "2";
+                SearchByAllTextFields(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, query, startsWithOnly, catIds, catNames, catCount);
             }
             else if (mode == "2")
             {
