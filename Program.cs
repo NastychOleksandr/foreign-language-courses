@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace LanguageCourses
@@ -43,6 +44,7 @@ namespace LanguageCourses
             int userCount = 0;
             int nextUserId = 1;
 
+            PrintDataPaths();
             EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
 
             bool appRunning = true;
@@ -110,6 +112,176 @@ namespace LanguageCourses
             }
 
             Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static string PathTo(string fileName)
+        {
+            return Path.Combine(AppContext.BaseDirectory, fileName);
+        }
+
+        static void PrintDataPaths()
+        {
+            Console.WriteLine("=== Файли даних застосунку ===");
+            Console.WriteLine("Слухачі    : " + PathTo("listeners.txt"));
+            Console.WriteLine("Рівні      : " + PathTo("levels.txt"));
+            Console.WriteLine("Користувачі: " + PathTo("users.txt"));
+            Console.WriteLine();
+        }
+
+        static void SaveListenersToFile(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count)
+        {
+            string path = PathTo("listeners.txt");
+            string[] lines = new string[count];
+
+            for (int i = 0; i < count; i++)
+            {
+                lines[i] = ids[i] + ";"
+                    + Normalize(contractNumbers[i]) + ";"
+                    + Normalize(lastNames[i]) + ";"
+                    + Normalize(languages[i]) + ";"
+                    + levelCodes[i] + ";"
+                    + Normalize(groups[i]) + ";"
+                    + startDates[i].ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + ";"
+                    + paidMonths[i] + ";"
+                    + currentScores[i].ToString("F2", CultureInfo.InvariantCulture);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено записів слухачів: {count}.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося зберегти listeners.txt: {ex.Message}");
+            }
+        }
+
+        static void LoadListenersFromFile(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] catIds,
+            int catCount)
+        {
+            string path = PathTo("listeners.txt");
+            count = 0;
+            nextId = 1;
+
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл listeners.txt не знайдено, починаємо з порожнього сховища слухачів.");
+                return;
+            }
+
+            try
+            {
+                using (StreamReader reader = new StreamReader(path, Encoding.UTF8))
+                {
+                    string? line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (line.Trim().Length == 0)
+                        {
+                            continue;
+                        }
+
+                        if (count >= capacity)
+                        {
+                            Console.WriteLine("Досягнуто місткості сховища слухачів, частину рядків пропущено.");
+                            break;
+                        }
+
+                        string[] parts = line.Split(';');
+                        if (parts.Length != 9)
+                        {
+                            continue;
+                        }
+
+                        if (!int.TryParse(parts[0], out int id) || id <= 0)
+                        {
+                            continue;
+                        }
+
+                        string contract = Normalize(parts[1]);
+                        string lastName = Normalize(parts[2]);
+                        string language = Normalize(parts[3]);
+                        string group = Normalize(parts[5]);
+
+                        if (contract.Length == 0 || lastName.Length == 0 || language.Length == 0 || group.Length == 0)
+                        {
+                            continue;
+                        }
+
+                        if (!int.TryParse(parts[4], out int levelCode))
+                        {
+                            continue;
+                        }
+
+                        if (catCount > 0 && LevelIndexById(catIds, catCount, levelCode) < 0)
+                        {
+                            continue;
+                        }
+
+                        if (!DateTime.TryParseExact(parts[6], "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime startDate))
+                        {
+                            continue;
+                        }
+
+                        if (!int.TryParse(parts[7], out int months) || months < 1 || months > 24)
+                        {
+                            continue;
+                        }
+
+                        if (!double.TryParse(parts[8], NumberStyles.Float, CultureInfo.InvariantCulture, out double score) || score < 0.0 || score > 100.0)
+                        {
+                            continue;
+                        }
+
+                        ids[count] = id;
+                        contractNumbers[count] = contract;
+                        lastNames[count] = lastName;
+                        languages[count] = language;
+                        levelCodes[count] = levelCode;
+                        groups[count] = group;
+                        startDates[count] = startDate;
+                        paidMonths[count] = months;
+                        currentScores[count] = score;
+
+                        if (id >= nextId)
+                        {
+                            nextId = id + 1;
+                        }
+
+                        count++;
+                    }
+                }
+
+                Console.WriteLine($"Завантажено записів слухачів: {count}.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося прочитати listeners.txt: {ex.Message}");
+            }
         }
 
         static void EnsureDefaultAdmin(
@@ -352,10 +524,12 @@ namespace LanguageCourses
                 Console.WriteLine("4 — додати запис");
                 Console.WriteLine("5 — змінити запис");
                 Console.WriteLine("6 — видалити запис");
-                Console.WriteLine("7 — довідник рівнів");
-                Console.WriteLine("8 — заповнити тестовими записами");
-                Console.WriteLine("9 — дослідження кодування символів");
-                Console.WriteLine("10 — змінити пароль");
+                Console.WriteLine("7 — зберегти у файл");
+                Console.WriteLine("8 — завантажити з файлу");
+                Console.WriteLine("9 — довідник рівнів");
+                Console.WriteLine("10 — заповнити тестовими записами");
+                Console.WriteLine("11 — дослідження кодування символів");
+                Console.WriteLine("12 — змінити пароль");
             }
             else
             {
@@ -438,10 +612,20 @@ namespace LanguageCourses
                 }
                 else if (isAdmin && choice == "7")
                 {
-                    LevelsMenu(role, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                    SaveListenersToFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
                     Pause();
                 }
                 else if (isAdmin && choice == "8")
+                {
+                    LoadListenersFromFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, catIds, catCount);
+                    Pause();
+                }
+                else if (isAdmin && choice == "9")
+                {
+                    LevelsMenu(role, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                    Pause();
+                }
+                else if (isAdmin && choice == "10")
                 {
                     SeedSampleData(
                         role,
@@ -450,12 +634,12 @@ namespace LanguageCourses
                         catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
                     Pause();
                 }
-                else if ((isAdmin && choice == "9") || (!isAdmin && choice == "4"))
+                else if ((isAdmin && choice == "11") || (!isAdmin && choice == "4"))
                 {
                     RunEncodingLab();
                     Pause();
                 }
-                else if ((isAdmin && choice == "10") || (!isAdmin && choice == "5"))
+                else if ((isAdmin && choice == "12") || (!isAdmin && choice == "5"))
                 {
                     ChangePassword(currentUserIndex, passwordHashes);
                     Pause();
