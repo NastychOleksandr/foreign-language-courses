@@ -1,0 +1,78 @@
+﻿using System;
+using System.Text;
+
+namespace LanguageCourses
+{
+    internal class Program
+    {
+        static void Main(string[] args)
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            Console.InputEncoding = Encoding.UTF8;
+
+            bool running = true;
+
+            while (running)
+            {
+                Console.Clear();
+                Console.WriteLine("=== Курси іноземних мов ===");
+                Console.WriteLine("1 — довідка про предметну область");
+                Console.WriteLine("2 — табулювання вартості навчання зі знижкою");
+                Console.WriteLine("3 — таблиця відвідуваності за групами та днями");
+                Console.WriteLine("0 — вихід з програми");
+                Console.Write("Ваш вибір: ");
+
+                string choice = Console.ReadLine();
+                Console.WriteLine();
+
+                switch (choice)
+                {
+                    case "1":
+                        ShowAbout();
+                        Pause();
+                        break;
+                    case "2":
+                        Console.WriteLine("Поки не зроблено.");
+                        Pause();
+                        break;
+                    case "3":
+                        Console.WriteLine("Поки не зроблено.");
+                        Pause();
+                        break;
+                    case "0":
+                        running = false;
+                        break;
+                    default:
+                        Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
+                        Pause();
+                        break;
+                }
+            }
+
+            Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static void Pause()
+        {
+            Console.WriteLine("\nНатисніть будь-яку клавішу для повернення в меню...");
+            Console.ReadKey(true);
+            Console.Clear();
+        }
+
+        static void ShowAbout()
+        {
+            Console.WriteLine("Тема проєкту: №15. Курси іноземних мов");
+            Console.WriteLine("Сутності: Користувач, Слухач (головна), Рівень (довідник).");
+            Console.WriteLine("\nПоля головної сутності «Слухач»:");
+            Console.WriteLine("  1. номер договору   (string)   — унікальний номер договору");
+            Console.WriteLine("  2. прізвище         (string)   — прізвище слухача");
+            Console.WriteLine("  3. мова             (string)   — іноземна мова навчання");
+            Console.WriteLine("  4. код рівня        (int)      — посилання на довідник рівнів");
+            Console.WriteLine("  5. група            (string)   — назва навчальної групи");
+            Console.WriteLine("  6. дата початку     (DateTime) — дата початку навчання");
+            Console.WriteLine("  7. оплачено місяців (int)      — кількість оплачених місяців");
+            Console.WriteLine("  8. поточний бал     (double)   — поточний бал успішності");
+            Console.WriteLine("\nПідсумкова величина: середній бал по кожній групі.");
+        }
+    }
+}
