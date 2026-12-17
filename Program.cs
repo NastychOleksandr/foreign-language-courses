@@ -10,6 +10,7 @@ namespace LanguageCourses
         const int Capacity = 100;
         const int CatCapacity = 20;
         const int UserCapacity = 30;
+        const string CsvSeparator = ";";
 
         static void Main(string[] args)
         {
@@ -156,7 +157,104 @@ namespace LanguageCourses
             Console.WriteLine("Рівні      : " + PathTo("levels.txt"));
             Console.WriteLine("Слухачі    : " + PathTo("listeners.txt"));
             Console.WriteLine("Користувачі: " + PathTo("users.txt"));
+            Console.WriteLine("CSV слухачі: " + PathTo("listeners.csv"));
             Console.WriteLine();
+        }
+
+        static string EscapeCsv(string value)
+        {
+            if (value == null)
+            {
+                return "";
+            }
+
+            bool needQuotes = value.Contains(CsvSeparator)
+                || value.Contains("\"")
+                || value.Contains("\n")
+                || value.Contains("\r");
+
+            if (!needQuotes)
+            {
+                return value;
+            }
+
+            // Спочатку подвоюємо внутрішні лапки, і лише потім беремо рядок у лапки
+            string escaped = value.Replace("\"", "\"\"");
+            return "\"" + escaped + "\"";
+        }
+
+        static void ExportListenersToCsv(
+            string currentRole,
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count,
+            int[] catIds,
+            string[] catNames,
+            int catCount)
+        {
+            if (!HasRole(currentRole, "адміністратор"))
+            {
+                Console.WriteLine("Доступ заборонено: експортувати у CSV може лише адміністратор.");
+                return;
+            }
+
+            string path = PathTo("listeners.csv");
+            string[] lines = new string[count + 1];
+
+            lines[0] = string.Join(
+                CsvSeparator,
+                EscapeCsv("Номер"),
+                EscapeCsv("Договір"),
+                EscapeCsv("Прізвище"),
+                EscapeCsv("Мова"),
+                EscapeCsv("Рівень"),
+                EscapeCsv("Група"),
+                EscapeCsv("ДатаПочатку"),
+                EscapeCsv("ОплаченоМісяців"),
+                EscapeCsv("ПоточнийБал"));
+
+            for (int i = 0; i < count; i++)
+            {
+                string levelTitle = LevelName(catIds, catNames, catCount, levelCodes[i]);
+                lines[i + 1] = string.Join(
+                    CsvSeparator,
+                    ids[i].ToString(CultureInfo.InvariantCulture),
+                    EscapeCsv(Normalize(contractNumbers[i])),
+                    EscapeCsv(Normalize(lastNames[i])),
+                    EscapeCsv(Normalize(languages[i])),
+                    EscapeCsv(levelTitle),
+                    EscapeCsv(Normalize(groups[i])),
+                    startDates[i].ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+                    paidMonths[i].ToString(CultureInfo.InvariantCulture),
+                    currentScores[i].ToString("F2", CultureInfo.InvariantCulture));
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Експортовано записів у CSV: {count}.");
+                Console.WriteLine($"Файл збережено: {path}");
+            }
+            catch (DirectoryNotFoundException ex)
+            {
+                Console.WriteLine($"Каталог для збереження CSV не знайдено: {ex.Message}");
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine($"Немає прав на запис у файл CSV: {ex.Message}");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося записати CSV-файл: {ex.Message}");
+                Console.WriteLine("Можливо, файл listeners.csv зараз відкритий в Excel або іншій програмі.");
+            }
         }
 
         static bool SaveLevelsToFile(int[] catIds, string[] catNames, bool[] catActive, int catCount)
@@ -925,10 +1023,11 @@ namespace LanguageCourses
                 Console.WriteLine("6 — видалити запис");
                 Console.WriteLine("7 — зберегти у файл");
                 Console.WriteLine("8 — завантажити з файлу");
-                Console.WriteLine("9 — довідник рівнів");
-                Console.WriteLine("10 — заповнити тестовими записами");
-                Console.WriteLine("11 — дослідження кодування символів");
-                Console.WriteLine("12 — змінити пароль");
+                Console.WriteLine("9 — експорт у CSV");
+                Console.WriteLine("10 — довідник рівнів");
+                Console.WriteLine("11 — заповнити тестовими записами");
+                Console.WriteLine("12 — дослідження кодування символів");
+                Console.WriteLine("13 — змінити пароль");
             }
             else
             {
@@ -1047,13 +1146,21 @@ namespace LanguageCourses
                 }
                 else if (isAdmin && choice == "9")
                 {
+                    ExportListenersToCsv(
+                        role,
+                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
+                        catIds, catNames, catCount);
+                    Pause();
+                }
+                else if (isAdmin && choice == "10")
+                {
                     if (LevelsMenu(role, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity))
                     {
                         hasUnsavedChanges = true;
                     }
                     Pause();
                 }
-                else if (isAdmin && choice == "10")
+                else if (isAdmin && choice == "11")
                 {
                     if (SeedSampleData(
                         role,
@@ -1065,12 +1172,12 @@ namespace LanguageCourses
                     }
                     Pause();
                 }
-                else if ((isAdmin && choice == "11") || (!isAdmin && choice == "4"))
+                else if ((isAdmin && choice == "12") || (!isAdmin && choice == "4"))
                 {
                     RunEncodingLab();
                     Pause();
                 }
-                else if ((isAdmin && choice == "12") || (!isAdmin && choice == "5"))
+                else if ((isAdmin && choice == "13") || (!isAdmin && choice == "5"))
                 {
                     if (ChangePassword(currentUserIndex, passwordHashes))
                     {
