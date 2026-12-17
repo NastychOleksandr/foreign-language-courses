@@ -486,10 +486,41 @@ namespace LanguageCourses
             return grid;
         }
 
-        static void PrintSummaryGrid(double[,] grid, string[] catNames, int catCount, int mode)
+        static void ComputeMarginTotals(double[,] grid, out double[] rowTotals, out double[] colTotals, out double grandTotal, out double colGrandTotal)
         {
             int rows = grid.GetLength(0);
             int cols = grid.GetLength(1);
+
+            rowTotals = new double[rows];
+            colTotals = new double[cols];
+            grandTotal = 0.0;
+            colGrandTotal = 0.0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rSum = 0.0;
+                for (int j = 0; j < cols; j++)
+                {
+                    double v = grid[i, j];
+                    rSum += v;
+                    colTotals[j] += v;
+                }
+                rowTotals[i] = rSum;
+                grandTotal += rSum;
+            }
+
+            for (int j = 0; j < cols; j++)
+            {
+                colGrandTotal += colTotals[j];
+            }
+        }
+
+        static void PrintSummaryGrid(double[,] grid, string[] catNames, int mode)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            ComputeMarginTotals(grid, out double[] rowTotals, out double[] colTotals, out double grandTotal, out double colGrandTotal);
 
             string modeLabel = mode == 1 ? "кількість записів" : "сума поточних балів";
             Console.WriteLine($"=== Зведена таблиця по місяцях ({modeLabel}) ===");
@@ -501,49 +532,35 @@ namespace LanguageCourses
             Console.WriteLine($"{"Разом",8}");
             Console.WriteLine(new string('-', 18 + 1 + cols * 6 + 8));
 
-            double[] colTotals = new double[cols];
-            double rowTotalsSum = 0.0;
-
             for (int i = 0; i < rows; i++)
             {
-                double rowTotal = 0.0;
                 Console.Write($"{catNames[i],-18} ");
-
                 for (int j = 0; j < cols; j++)
                 {
-                    double val = grid[i, j];
-                    rowTotal += val;
-                    colTotals[j] += val;
-
                     if (mode == 1)
                     {
-                        Console.Write($"{(int)val,6}");
+                        Console.Write($"{(int)grid[i, j],6}");
                     }
                     else
                     {
-                        Console.Write($"{val,6:F1}");
+                        Console.Write($"{grid[i, j],6:F1}");
                     }
                 }
 
                 if (mode == 1)
                 {
-                    Console.WriteLine($"{(int)rowTotal,8}");
+                    Console.WriteLine($"{(int)rowTotals[i],8}");
                 }
                 else
                 {
-                    Console.WriteLine($"{rowTotal,8:F1}");
+                    Console.WriteLine($"{rowTotals[i],8:F1}");
                 }
-
-                rowTotalsSum += rowTotal;
             }
 
             Console.WriteLine(new string('-', 18 + 1 + cols * 6 + 8));
             Console.Write($"{"Разом",-18} ");
-            double colTotalsSum = 0.0;
-
             for (int j = 0; j < cols; j++)
             {
-                colTotalsSum += colTotals[j];
                 if (mode == 1)
                 {
                     Console.Write($"{(int)colTotals[j],6}");
@@ -556,13 +573,13 @@ namespace LanguageCourses
 
             if (mode == 1)
             {
-                Console.WriteLine($"{(int)rowTotalsSum,8}");
-                Console.WriteLine($"\nПеревірка контрольних сум: сума підсумків рядків = {(int)rowTotalsSum}, сума підсумків стовпців = {(int)colTotalsSum}.");
+                Console.WriteLine($"{(int)grandTotal,8}");
+                Console.WriteLine($"\nПеревірка контрольних сум: сума підсумків рядків = {(int)grandTotal}, сума підсумків стовпців = {(int)colGrandTotal}.");
             }
             else
             {
-                Console.WriteLine($"{rowTotalsSum,8:F1}");
-                Console.WriteLine($"\nПеревірка контрольних сум: сума підсумків рядків = {rowTotalsSum:F2}, сума підсумків стовпців = {colTotalsSum:F2}.");
+                Console.WriteLine($"{grandTotal,8:F1}");
+                Console.WriteLine($"\nПеревірка контрольних сум: сума підсумків рядків = {grandTotal:F2}, сума підсумків стовпців = {colGrandTotal:F2}.");
             }
         }
 
@@ -589,7 +606,7 @@ namespace LanguageCourses
 
             int mode = input == "2" ? 2 : 1;
             double[,] grid = BuildSummaryGrid(levelCodes, startDates, currentScores, count, catIds, catCount, mode);
-            PrintSummaryGrid(grid, catNames, catCount, mode);
+            PrintSummaryGrid(grid, catNames, mode);
         }
 
         static int FindIndexById(int[] ids, int count, int targetId)
