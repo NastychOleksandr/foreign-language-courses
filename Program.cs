@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 using System.Text;
 
 namespace LanguageCourses
@@ -32,7 +33,7 @@ namespace LanguageCourses
                         Pause();
                         break;
                     case "2":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowTuitionTable();
                         Pause();
                         break;
                     case "3":
@@ -73,6 +74,60 @@ namespace LanguageCourses
             Console.WriteLine("  7. оплачено місяців (int)      — кількість оплачених місяців");
             Console.WriteLine("  8. поточний бал     (double)   — поточний бал успішності");
             Console.WriteLine("\nПідсумкова величина: середній бал по кожній групі.");
+        }
+
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(input))
+                {
+                    string normalized = input.Trim().Replace(',', '.');
+                    if (double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+                        && value >= min && value <= max)
+                    {
+                        return value;
+                    }
+                }
+                Console.WriteLine($"Помилка: введіть число в межах від {min} до {max}.");
+            }
+        }
+
+        static double CalculateTuitionCost(double months, double basePricePerMonth)
+        {
+            double discountPercent = months * 2.0;
+            if (discountPercent > 30.0)
+            {
+                discountPercent = 30.0;
+            }
+            return months * basePricePerMonth * (1.0 - discountPercent / 100.0);
+        }
+
+        static void PrintTuitionTable(double startMonths, double endMonths, double step, double basePricePerMonth)
+        {
+            Console.WriteLine($"\nТабулювання вартості навчання (базова ціна: {basePricePerMonth:F2} грн/міс.)");
+            Console.WriteLine("Знижка зростає на 2% за кожен місяць (максимум 30%).\n");
+
+            Console.WriteLine($"{"Місяці",12} | {"Вартість (грн)",16}");
+            Console.WriteLine(new string('-', 32));
+
+            for (double months = startMonths; months <= endMonths + 1e-9; months += step)
+            {
+                double totalCost = CalculateTuitionCost(months, basePricePerMonth);
+                Console.WriteLine($"{months,12:F2} | {totalCost,16:F2}");
+            }
+        }
+
+        static void ShowTuitionTable()
+        {
+            double basePricePerMonth = ReadDouble("Введіть базову ціну за 1 місяць (грн, 100-50000): ", 100.0, 50000.0);
+            double fromMonths = ReadDouble("Введіть початкову кількість місяців (0.5-24): ", 0.5, 24.0);
+            double toMonths = ReadDouble("Введіть кінцеву кількість місяців (від початкової до 24): ", fromMonths, 24.0);
+            double step = ReadDouble("Введіть крок (0.1-6): ", 0.1, 6.0);
+
+            PrintTuitionTable(fromMonths, toMonths, step, basePricePerMonth);
         }
     }
 }
