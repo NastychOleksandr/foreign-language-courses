@@ -55,6 +55,10 @@ namespace LanguageCourses
                         DeleteListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count);
                         Pause();
                         break;
+                    case "6":
+                        ShowSummary(ids, groups, currentScores, count);
+                        Pause();
+                        break;
                     case "8":
                         SeedSampleListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity);
                         Pause();
@@ -81,6 +85,7 @@ namespace LanguageCourses
             Console.WriteLine("3 — знайти за умовою");
             Console.WriteLine("4 — змінити запис");
             Console.WriteLine("5 — видалити запис");
+            Console.WriteLine("6 — підсумки");
             Console.WriteLine("8 — заповнити тестовими записами");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
@@ -632,6 +637,93 @@ namespace LanguageCourses
 
             ShiftLeftRecords(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, index, ref count);
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
+        }
+
+        static void ComputeSinglePassSummary(
+            int[] ids,
+            string[] groups,
+            double[] currentScores,
+            int count,
+            out int totalCount,
+            out double maxScore,
+            out int maxRecordId,
+            out double minScore,
+            out int minRecordId,
+            out double averageScore,
+            out double topicSummaryValue)
+        {
+            totalCount = count;
+            maxScore = 0.0;
+            maxRecordId = -1;
+            minScore = 0.0;
+            minRecordId = -1;
+            averageScore = 0.0;
+            topicSummaryValue = 0.0;
+
+            if (count <= 0)
+            {
+                return;
+            }
+
+            double sum = currentScores[0];
+            maxScore = currentScores[0];
+            maxRecordId = ids[0];
+            minScore = currentScores[0];
+            minRecordId = ids[0];
+
+            string firstGroup = groups[0];
+            double firstGroupSum = currentScores[0];
+            int firstGroupCount = 1;
+
+            for (int i = 1; i < count; i++)
+            {
+                double score = currentScores[i];
+                sum += score;
+
+                if (score > maxScore)
+                {
+                    maxScore = score;
+                    maxRecordId = ids[i];
+                }
+
+                if (score < minScore)
+                {
+                    minScore = score;
+                    minRecordId = ids[i];
+                }
+
+                if (groups[i] == firstGroup)
+                {
+                    firstGroupSum += score;
+                    firstGroupCount++;
+                }
+            }
+
+            averageScore = sum / count;
+            topicSummaryValue = firstGroupSum / firstGroupCount;
+        }
+
+        static void ShowSummary(int[] ids, string[] groups, double[] currentScores, int count)
+        {
+            if (count <= 0)
+            {
+                Console.WriteLine("Сховище порожнє: підсумки не розраховуються (записів немає).");
+                return;
+            }
+
+            ComputeSinglePassSummary(
+                ids, groups, currentScores, count,
+                out int totalCount,
+                out double maxScore, out int maxRecordId,
+                out double minScore, out int minRecordId,
+                out double averageScore, out double topicSummaryValue);
+
+            Console.WriteLine("=== Підсумки за сховищем ===");
+            Console.WriteLine($"Кількість записів: {totalCount}");
+            Console.WriteLine($"Підсумкова величина (середній бал по групі \"{groups[0]}\"): {topicSummaryValue:F2}");
+            Console.WriteLine($"Найбільший бал: {maxScore:F2} (запис №{maxRecordId})");
+            Console.WriteLine($"Найменший бал: {minScore:F2} (запис №{minRecordId})");
+            Console.WriteLine($"Середній бал за всіма записами: {averageScore:F2}");
         }
 
         static void ShowAllListeners(
