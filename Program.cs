@@ -293,6 +293,40 @@ namespace LanguageCourses
             return matched > 0 ? sum / matched : 0.0;
         }
 
+        static void PrintGroupAverages(string[] groups, double[] currentScores, int count)
+        {
+            if (count <= 0)
+            {
+                return;
+            }
+
+            Console.WriteLine("Середній бал по кожній групі:");
+
+            string[] printedGroups = new string[count];
+            int printedCount = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                bool alreadyPrinted = false;
+                for (int j = 0; j < printedCount; j++)
+                {
+                    if (printedGroups[j] == groups[i])
+                    {
+                        alreadyPrinted = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyPrinted)
+                {
+                    printedGroups[printedCount] = groups[i];
+                    printedCount++;
+                    double avg = CalculateGroupAverageScore(groups, currentScores, count, groups[i]);
+                    Console.WriteLine($"  {groups[i],-12}: {avg:F2}");
+                }
+            }
+        }
+
         static void ShowAllListeners(
             int[] ids,
             string[] contractNumbers,
@@ -329,31 +363,7 @@ namespace LanguageCourses
             }
 
             Console.WriteLine($"\nЗаписів: {count}.");
-            Console.WriteLine("Середній бал по кожній групі:");
-
-            string[] printedGroups = new string[count];
-            int printedCount = 0;
-
-            for (int i = 0; i < count; i++)
-            {
-                bool alreadyPrinted = false;
-                for (int j = 0; j < printedCount; j++)
-                {
-                    if (printedGroups[j] == groups[i])
-                    {
-                        alreadyPrinted = true;
-                        break;
-                    }
-                }
-
-                if (!alreadyPrinted)
-                {
-                    printedGroups[printedCount] = groups[i];
-                    printedCount++;
-                    double avg = CalculateGroupAverageScore(groups, currentScores, count, groups[i]);
-                    Console.WriteLine($"  {groups[i],-12}: {avg:F2}");
-                }
-            }
+            PrintGroupAverages(groups, currentScores, count);
         }
     }
 }
