@@ -45,75 +45,62 @@ namespace LanguageCourses
 
             EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
 
-            int currentUserIndex = 0;
-            string currentRole = roles[currentUserIndex];
-            bool isAdmin = HasRole(currentRole, "адміністратор");
+            bool appRunning = true;
 
-            bool running = true;
-
-            while (running)
+            while (appRunning)
             {
-                ShowRoleMenu(currentRole, $"{fullNames[currentUserIndex]} [{logins[currentUserIndex]}]");
-                string choice = Normalize(Console.ReadLine());
+                Console.Clear();
+                Console.WriteLine("=== Курси іноземних мов ===");
+                Console.WriteLine("1 — увійти");
+                Console.WriteLine("2 — зареєструватися");
+                Console.WriteLine("0 — вихід");
+                Console.Write("Ваш вибір: ");
+                string authChoice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
-                if (choice == "0")
+                if (authChoice == "0")
                 {
-                    running = false;
+                    appRunning = false;
                 }
-                else if (choice == "1")
+                else if (authChoice == "2")
                 {
-                    ShowAllListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catCount);
+                    RegisterUser(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
                     Pause();
                 }
-                else if (choice == "2")
+                else if (authChoice == "1")
                 {
-                    SearchMenu(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catCount);
-                    Pause();
-                }
-                else if (choice == "3")
-                {
-                    SummaryGridMenu(levelCodes, startDates, currentScores, count, catIds, catNames, catCount);
-                    Pause();
-                }
-                else if (isAdmin && choice == "4")
-                {
-                    AddListener(currentRole, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity, catIds, catNames, catActive, catCount);
-                    Pause();
-                }
-                else if (isAdmin && choice == "5")
-                {
-                    EditListener(currentRole, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catActive, catCount);
-                    Pause();
-                }
-                else if (isAdmin && choice == "6")
-                {
-                    DeleteListener(currentRole, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count);
-                    Pause();
-                }
-                else if (isAdmin && choice == "7")
-                {
-                    LevelsMenu(currentRole, catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity);
-                    Pause();
-                }
-                else if (isAdmin && choice == "8")
-                {
-                    SeedSampleData(
-                        currentRole,
-                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
-                        ref count, ref nextId, Capacity,
-                        catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity);
-                    Pause();
-                }
-                else if ((isAdmin && choice == "9") || (!isAdmin && choice == "4"))
-                {
-                    RunEncodingLab();
-                    Pause();
-                }
-                else if ((isAdmin && choice == "10") || (!isAdmin && choice == "5"))
-                {
-                    ChangePassword(currentUserIndex, passwordHashes);
-                    Pause();
+                    int currentUserIndex = LoginUser(logins, passwordHashes, userActive, userCount);
+                    if (currentUserIndex >= 0)
+                    {
+                        RunSession(
+                            currentUserIndex,
+                            logins,
+                            passwordHashes,
+                            fullNames,
+                            roles,
+                            ids,
+                            contractNumbers,
+                            lastNames,
+                            languages,
+                            levelCodes,
+                            groups,
+                            startDates,
+                            paidMonths,
+                            currentScores,
+                            ref count,
+                            ref nextId,
+                            Capacity,
+                            catIds,
+                            catNames,
+                            catActive,
+                            ref catCount,
+                            ref nextCatId,
+                            CatCapacity);
+                    }
+                    else
+                    {
+                        Pause();
+                    }
                 }
                 else
                 {
@@ -152,14 +139,74 @@ namespace LanguageCourses
             nextUserId++;
         }
 
-        static bool HasRole(string currentRole, string requiredRole)
+        static bool RegisterUser(
+            int[] userIds,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] userActive,
+            ref int userCount,
+            ref int nextUserId,
+            int userCapacity)
         {
-            if (string.IsNullOrEmpty(currentRole) || string.IsNullOrEmpty(requiredRole))
+            if (userCount >= userCapacity)
             {
+                Console.WriteLine("Досягнуто максимальної кількості користувачів.");
                 return false;
             }
 
-            return string.Equals(currentRole.Trim(), requiredRole.Trim(), StringComparison.OrdinalIgnoreCase);
+            string login = ReadTextInRange("Логін (3–20 символів): ", 3, 20);
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    return false;
+                }
+            }
+
+            string password = ReadPassword("Пароль (мін. 4 символи): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий. Має бути не менше 4 символів.");
+                return false;
+            }
+
+            string fullName = ReadNameText("Прізвище та ім'я: ");
+
+            userIds[userCount] = nextUserId;
+            logins[userCount] = login;
+            passwordHashes[userCount] = PasswordHash(password);
+            fullNames[userCount] = fullName;
+            roles[userCount] = "користувач";
+            userActive[userCount] = true;
+
+            userCount++;
+            nextUserId++;
+
+            Console.WriteLine($"Користувача «{login}» зареєстровано з роллю «користувач».");
+            return true;
+        }
+
+        static int LoginUser(string[] logins, int[] passwordHashes, bool[] userActive, int userCount)
+        {
+            string login = ReadNonEmptyText("Логін: ");
+            string password = ReadPassword("Пароль: ");
+            int enteredHash = PasswordHash(password);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (userActive[i] &&
+                    string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase) &&
+                    passwordHashes[i] == enteredHash)
+                {
+                    return i;
+                }
+            }
+
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
         }
 
         static bool ChangePassword(int userIndex, int[] passwordHashes)
@@ -194,6 +241,16 @@ namespace LanguageCourses
             passwordHashes[userIndex] = PasswordHash(newPassword1);
             Console.WriteLine("Пароль успішно змінено.");
             return true;
+        }
+
+        static bool HasRole(string currentRole, string requiredRole)
+        {
+            if (string.IsNullOrEmpty(currentRole) || string.IsNullOrEmpty(requiredRole))
+            {
+                return false;
+            }
+
+            return string.Equals(currentRole.Trim(), requiredRole.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
         static int PasswordHash(string password)
@@ -306,8 +363,109 @@ namespace LanguageCourses
                 Console.WriteLine("5 — змінити пароль");
             }
 
-            Console.WriteLine("0 — вихід з програми");
+            Console.WriteLine("0 — вихід з облікового запису");
             Console.Write("Ваш вибір: ");
+        }
+
+        static void RunSession(
+            int currentUserIndex,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            ref int catCount,
+            ref int nextCatId,
+            int catCapacity)
+        {
+            string role = roles[currentUserIndex];
+            bool isAdmin = HasRole(role, "адміністратор");
+            bool running = true;
+
+            while (running)
+            {
+                ShowRoleMenu(role, $"{fullNames[currentUserIndex]} [{logins[currentUserIndex]}]");
+                string choice = Normalize(Console.ReadLine());
+                Console.WriteLine();
+
+                if (choice == "0")
+                {
+                    running = false;
+                }
+                else if (choice == "1")
+                {
+                    ShowAllListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catCount);
+                    Pause();
+                }
+                else if (choice == "2")
+                {
+                    SearchMenu(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catCount);
+                    Pause();
+                }
+                else if (choice == "3")
+                {
+                    SummaryGridMenu(levelCodes, startDates, currentScores, count, catIds, catNames, catCount);
+                    Pause();
+                }
+                else if (isAdmin && choice == "4")
+                {
+                    AddListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, catIds, catNames, catActive, catCount);
+                    Pause();
+                }
+                else if (isAdmin && choice == "5")
+                {
+                    EditListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catActive, catCount);
+                    Pause();
+                }
+                else if (isAdmin && choice == "6")
+                {
+                    DeleteListener(role, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count);
+                    Pause();
+                }
+                else if (isAdmin && choice == "7")
+                {
+                    LevelsMenu(role, catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                    Pause();
+                }
+                else if (isAdmin && choice == "8")
+                {
+                    SeedSampleData(
+                        role,
+                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                        ref count, ref nextId, capacity,
+                        catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                    Pause();
+                }
+                else if ((isAdmin && choice == "9") || (!isAdmin && choice == "4"))
+                {
+                    RunEncodingLab();
+                    Pause();
+                }
+                else if ((isAdmin && choice == "10") || (!isAdmin && choice == "5"))
+                {
+                    ChangePassword(currentUserIndex, passwordHashes);
+                    Pause();
+                }
+                else
+                {
+                    Console.WriteLine("Немає такого пункту меню. Спробуйте ще раз.");
+                    Pause();
+                }
+            }
         }
 
         static void Pause()
@@ -387,6 +545,19 @@ namespace LanguageCourses
                     return input;
                 }
                 Console.WriteLine("Помилка: поле не може бути порожнім.");
+            }
+        }
+
+        static string ReadTextInRange(string prompt, int minLength, int maxLength)
+        {
+            while (true)
+            {
+                string input = ReadNonEmptyText(prompt);
+                if (input.Length >= minLength && input.Length <= maxLength)
+                {
+                    return input;
+                }
+                Console.WriteLine($"Помилка: довжина рядка має бути від {minLength} до {maxLength} символів.");
             }
         }
 
@@ -580,7 +751,7 @@ namespace LanguageCourses
 
             for (int i = 0; i < catCount; i++)
             {
-                if (catNames[i].ToLower() == normalizedName.ToLower())
+                if (string.Equals(catNames[i], normalizedName, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
@@ -610,7 +781,7 @@ namespace LanguageCourses
             string name = ReadNonEmptyText("Назва рівня курсу: ");
             for (int i = 0; i < catCount; i++)
             {
-                if (catNames[i].ToLower() == name.ToLower())
+                if (string.Equals(catNames[i], name, StringComparison.OrdinalIgnoreCase))
                 {
                     Console.WriteLine("Така назва рівня вже існує у довіднику.");
                     return;
