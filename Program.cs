@@ -7,6 +7,7 @@ namespace LanguageCourses
     internal class Program
     {
         const int Capacity = 100;
+        const int CatCapacity = 20;
 
         static void Main(string[] args)
         {
@@ -25,6 +26,13 @@ namespace LanguageCourses
 
             int count = 0;
             int nextId = 1;
+
+            int[] catIds = new int[CatCapacity];
+            string[] catNames = new string[CatCapacity];
+            bool[] catActive = new bool[CatCapacity];
+            int catCount = 0;
+            int nextCatId = 1;
+
             bool running = true;
 
             while (running)
@@ -36,31 +44,34 @@ namespace LanguageCourses
                 switch (choice)
                 {
                     case "1":
-                        ShowAllListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
+                        ShowAllListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catCount);
                         Pause();
                         break;
                     case "2":
-                        AddListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity);
+                        AddListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity, catIds, catNames, catActive, catCount);
                         Pause();
                         break;
                     case "3":
-                        SearchMenu(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
+                        SearchMenu(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catCount);
                         Pause();
                         break;
                     case "4":
-                        EditListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
+                        EditListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, catIds, catNames, catActive, catCount);
                         Pause();
                         break;
                     case "5":
                         DeleteListener(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count);
                         Pause();
                         break;
-                    case "6":
-                        ShowSummary(ids, groups, currentScores, count);
+                    case "7":
+                        LevelsMenu(catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity);
                         Pause();
                         break;
                     case "8":
-                        SeedSampleListeners(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, Capacity);
+                        SeedSampleData(
+                            ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                            ref count, ref nextId, Capacity,
+                            catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity);
                         Pause();
                         break;
                     case "0":
@@ -85,7 +96,7 @@ namespace LanguageCourses
             Console.WriteLine("3 — знайти за умовою");
             Console.WriteLine("4 — змінити запис");
             Console.WriteLine("5 — видалити запис");
-            Console.WriteLine("6 — підсумки");
+            Console.WriteLine("7 — довідник рівнів");
             Console.WriteLine("8 — заповнити тестовими записами");
             Console.WriteLine("0 — вихід з програми");
             Console.Write("Ваш вибір: ");
@@ -239,6 +250,206 @@ namespace LanguageCourses
             }
         }
 
+        static int LevelIndexById(int[] catIds, int catCount, int code)
+        {
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catIds[i] == code)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        static string LevelName(int[] catIds, string[] catNames, int catCount, int code)
+        {
+            int idx = LevelIndexById(catIds, catCount, code);
+            if (idx >= 0)
+            {
+                return catNames[idx];
+            }
+            return "(невідомий)";
+        }
+
+        static void AddLevelItem(int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity, string name)
+        {
+            if (catCount >= catCapacity)
+            {
+                return;
+            }
+
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catNames[i].ToLower() == name.ToLower())
+                {
+                    return;
+                }
+            }
+
+            catIds[catCount] = nextCatId;
+            catNames[catCount] = name;
+            catActive[catCount] = true;
+            catCount++;
+            nextCatId++;
+        }
+
+        static void HandleAddLevel(int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity)
+        {
+            if (catCount >= catCapacity)
+            {
+                Console.WriteLine("Довідник заповнений.");
+                return;
+            }
+
+            string name = ReadNonEmptyText("Назва рівня курсу: ");
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catNames[i].ToLower() == name.ToLower())
+                {
+                    Console.WriteLine("Така назва рівня вже існує у довіднику.");
+                    return;
+                }
+            }
+
+            AddLevelItem(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity, name);
+            Console.WriteLine($"Додано рівень №{catIds[catCount - 1]}: {name}.");
+        }
+
+        static void ShowAllLevels(int[] catIds, string[] catNames, bool[] catActive, int catCount)
+        {
+            if (catCount <= 0)
+            {
+                Console.WriteLine("Довідник рівнів порожній.");
+                return;
+            }
+
+            Console.WriteLine($"{"Код",4} {"Назва рівня",-22} {"Стан",10}");
+            Console.WriteLine(new string('-', 38));
+
+            for (int i = 0; i < catCount; i++)
+            {
+                string state = catActive[i] ? "активний" : "вимкнений";
+                Console.WriteLine($"{catIds[i],4} {catNames[i],-22} {state,10}");
+            }
+
+            Console.WriteLine($"\nПозицій у довіднику: {catCount}.");
+        }
+
+        static void DisableLevelItem(int[] catIds, string[] catNames, bool[] catActive, int catCount)
+        {
+            if (catCount <= 0)
+            {
+                Console.WriteLine("Довідник порожній.");
+                return;
+            }
+
+            ShowAllLevels(catIds, catNames, catActive, catCount);
+            int code = ReadInt("Введіть код рівня для вимкнення: ", 1, int.MaxValue);
+            int idx = LevelIndexById(catIds, catCount, code);
+            if (idx == -1)
+            {
+                Console.WriteLine($"Рівня з кодом {code} не знайдено.");
+                return;
+            }
+
+            if (!catActive[idx])
+            {
+                Console.WriteLine($"Рівень \"{catNames[idx]}\" вже вимкнений.");
+                return;
+            }
+
+            catActive[idx] = false;
+            Console.WriteLine($"Рівень \"{catNames[idx]}\" вимкнено (історичні записи збережено).");
+        }
+
+        static int SelectActiveLevelCode(int[] catIds, string[] catNames, bool[] catActive, int catCount, int? currentCode)
+        {
+            int activeCount = 0;
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i])
+                {
+                    activeCount++;
+                }
+            }
+
+            if (activeCount == 0)
+            {
+                Console.WriteLine("Немає активних рівнів у довіднику. Спочатку додайте активний рівень.");
+                return -1;
+            }
+
+            Console.WriteLine("Доступні активні рівні курсу:");
+            for (int i = 0; i < catCount; i++)
+            {
+                if (catActive[i])
+                {
+                    Console.WriteLine($"  {catIds[i]} — {catNames[i]}");
+                }
+            }
+
+            if (currentCode.HasValue)
+            {
+                while (true)
+                {
+                    Console.Write($"Код рівня [{currentCode.Value}]: ");
+                    string input = Console.ReadLine();
+                    if (string.IsNullOrWhiteSpace(input))
+                    {
+                        return currentCode.Value;
+                    }
+                    if (int.TryParse(input.Trim(), out int chosen))
+                    {
+                        int idx = LevelIndexById(catIds, catCount, chosen);
+                        if (idx >= 0 && catActive[idx])
+                        {
+                            return chosen;
+                        }
+                    }
+                    Console.WriteLine("Помилка: оберіть код зі списку активних позицій або натисніть Enter.");
+                }
+            }
+
+            while (true)
+            {
+                int chosen = ReadInt("Оберіть код активного рівня: ", 1, int.MaxValue);
+                int idx = LevelIndexById(catIds, catCount, chosen);
+                if (idx >= 0 && catActive[idx])
+                {
+                    return chosen;
+                }
+                Console.WriteLine("Помилка: обрано неактивний або неіснуючий код рівня.");
+            }
+        }
+
+        static void LevelsMenu(int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity)
+        {
+            Console.WriteLine("=== Довідник рівнів курсів ===");
+            Console.WriteLine("1 — переглянути всі позиції");
+            Console.WriteLine("2 — додати нову позицію");
+            Console.WriteLine("3 — вимкнути позицію");
+            Console.Write("Ваш вибір: ");
+            string choice = Console.ReadLine();
+            Console.WriteLine();
+
+            switch (choice)
+            {
+                case "1":
+                    ShowAllLevels(catIds, catNames, catActive, catCount);
+                    break;
+                case "2":
+                    HandleAddLevel(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+                    break;
+                case "3":
+                    DisableLevelItem(catIds, catNames, catActive, catCount);
+                    break;
+                default:
+                    Console.WriteLine("Некоректний вибір у довіднику.");
+                    break;
+            }
+        }
+
         static int FindIndexById(int[] ids, int count, int targetId)
         {
             for (int i = 0; i < count; i++)
@@ -253,8 +464,8 @@ namespace LanguageCourses
 
         static void PrintTableHeader()
         {
-            Console.WriteLine($"{"№",3} {"Договір",-10} {"Прізвище",-14} {"Мова",-12} {"Рівень",6} {"Група",-12} {"Початок",10} {"Міс.",4} {"Бал",7}");
-            Console.WriteLine(new string('-', 86));
+            Console.WriteLine($"{"№",3} {"Договір",-8} {"Прізвище",-13} {"Мова",-11} {"Рівень",-18} {"Група",-10} {"Початок",10} {"Міс.",4} {"Бал",6}");
+            Console.WriteLine(new string('-', 90));
         }
 
         static void PrintListenerRow(
@@ -267,18 +478,22 @@ namespace LanguageCourses
             string[] groups,
             DateTime[] startDates,
             int[] paidMonths,
-            double[] currentScores)
+            double[] currentScores,
+            int[] catIds,
+            string[] catNames,
+            int catCount)
         {
+            string lvlTitle = LevelName(catIds, catNames, catCount, levelCodes[index]);
             Console.WriteLine(
                 $"{ids[index],3} " +
-                $"{contractNumbers[index],-10} " +
-                $"{lastNames[index],-14} " +
-                $"{languages[index],-12} " +
-                $"{levelCodes[index],6} " +
-                $"{groups[index],-12} " +
+                $"{contractNumbers[index],-8} " +
+                $"{lastNames[index],-13} " +
+                $"{languages[index],-11} " +
+                $"{lvlTitle,-18} " +
+                $"{groups[index],-10} " +
                 $"{startDates[index].ToString("dd.MM.yyyy"),10} " +
                 $"{paidMonths[index],4} " +
-                $"{currentScores[index],7:F2}");
+                $"{currentScores[index],6:F2}");
         }
 
         static void AppendRecord(
@@ -334,7 +549,11 @@ namespace LanguageCourses
             double[] currentScores,
             ref int count,
             ref int nextId,
-            int capacity)
+            int capacity,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            int catCount)
         {
             if (count >= capacity)
             {
@@ -342,20 +561,25 @@ namespace LanguageCourses
                 return;
             }
 
+            int selectedLevelCode = SelectActiveLevelCode(catIds, catNames, catActive, catCount, null);
+            if (selectedLevelCode < 0)
+            {
+                return;
+            }
+
             string contract = ReadNonEmptyText("Номер договору: ");
             string lastName = ReadNonEmptyText("Прізвище слухача: ");
             string language = ReadNonEmptyText("Мова навчання: ");
-            int levelCode = ReadInt("Код рівня (1–6): ", 1, 6);
             string group = ReadNonEmptyText("Назва навчальної групи: ");
             DateTime startDate = ReadDate("Дата початку навчання (дд.мм.рррр): ");
             int months = ReadInt("Оплачено місяців (1–24): ", 1, 24);
             double score = ReadDouble("Поточний бал (0–100): ", 0.0, 100.0);
 
-            AppendRecord(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, contract, lastName, language, levelCode, group, startDate, months, score);
+            AppendRecord(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, contract, lastName, language, selectedLevelCode, group, startDate, months, score);
             Console.WriteLine($"Додано запис №{ids[count - 1]} (договір {contract}).");
         }
 
-        static void SeedSampleListeners(
+        static void SeedSampleData(
             int[] ids,
             string[] contractNumbers,
             string[] lastNames,
@@ -367,21 +591,33 @@ namespace LanguageCourses
             double[] currentScores,
             ref int count,
             ref int nextId,
-            int capacity)
+            int capacity,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            ref int catCount,
+            ref int nextCatId,
+            int catCapacity)
         {
+            string[] defaultLevels = { "A1 Elementary", "A2 Pre-Intermediate", "B1 Intermediate", "B2 Upper-Intermediate" };
+            for (int i = 0; i < defaultLevels.Length; i++)
+            {
+                AddLevelItem(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity, defaultLevels[i]);
+            }
+
             string[] sampleContracts = { "Д-101", "Д-102", "Д-103", "Д-104", "Д-105", "Д-106" };
             string[] sampleLastNames = { "Коваленко", "Бондар", "Ткаченко", "Шевчук", "Мельник", "Кравченко" };
             string[] sampleLanguages = { "Англійська", "Німецька", "Англійська", "Польська", "Німецька", "Англійська" };
-            int[] sampleLevels = { 2, 1, 3, 2, 2, 4 };
+            int[] sampleLevels = { 3, 1, 4, 2, 2, 3 };
             string[] sampleGroups = { "EN-B1-1", "DE-A1-1", "EN-B2-1", "PL-A2-1", "DE-A2-1", "EN-B1-1" };
             DateTime[] sampleDates =
             {
                 new DateTime(2026, 9, 1),
                 new DateTime(2026, 9, 3),
-                new DateTime(2026, 9, 5),
-                new DateTime(2026, 9, 7),
-                new DateTime(2026, 9, 10),
-                new DateTime(2026, 9, 1)
+                new DateTime(2026, 10, 5),
+                new DateTime(2026, 10, 7),
+                new DateTime(2026, 11, 10),
+                new DateTime(2026, 11, 1)
             };
             int[] sampleMonths = { 3, 2, 4, 2, 3, 3 };
             double[] sampleScores = { 84.5, 76.0, 91.0, 82.0, 79.5, 88.5 };
@@ -403,7 +639,7 @@ namespace LanguageCourses
                 added++;
             }
 
-            Console.WriteLine($"Додано готових записів: {added}. Усього в сховищі: {count}.");
+            Console.WriteLine($"Довідник готовий ({catCount} рівнів). Додано записів: {added}. Усього: {count}.");
         }
 
         static void SearchByTextSubstring(
@@ -417,7 +653,10 @@ namespace LanguageCourses
             int[] paidMonths,
             double[] currentScores,
             int count,
-            string query)
+            string query,
+            int[] catIds,
+            string[] catNames,
+            int catCount)
         {
             int matches = 0;
             bool headerPrinted = false;
@@ -431,7 +670,7 @@ namespace LanguageCourses
                         PrintTableHeader();
                         headerPrinted = true;
                     }
-                    PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores);
+                    PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, catIds, catNames, catCount);
                     matches++;
                 }
             }
@@ -458,7 +697,10 @@ namespace LanguageCourses
             double[] currentScores,
             int count,
             double minScore,
-            double maxScore)
+            double maxScore,
+            int[] catIds,
+            string[] catNames,
+            int catCount)
         {
             int matches = 0;
             bool headerPrinted = false;
@@ -472,7 +714,7 @@ namespace LanguageCourses
                         PrintTableHeader();
                         headerPrinted = true;
                     }
-                    PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores);
+                    PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, catIds, catNames, catCount);
                     matches++;
                 }
             }
@@ -497,7 +739,10 @@ namespace LanguageCourses
             DateTime[] startDates,
             int[] paidMonths,
             double[] currentScores,
-            int count)
+            int count,
+            int[] catIds,
+            string[] catNames,
+            int catCount)
         {
             if (count <= 0)
             {
@@ -514,7 +759,7 @@ namespace LanguageCourses
             if (mode == "1")
             {
                 string query = ReadNonEmptyText("Введіть фрагмент тексту для пошуку: ");
-                SearchByTextSubstring(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, query);
+                SearchByTextSubstring(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, query, catIds, catNames, catCount);
             }
             else if (mode == "2")
             {
@@ -525,7 +770,7 @@ namespace LanguageCourses
                     Console.WriteLine("Помилка: нижня межа не може бути більшою за верхню.");
                     return;
                 }
-                SearchByScoreRange(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, fromScore, toScore);
+                SearchByScoreRange(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count, fromScore, toScore, catIds, catNames, catCount);
             }
             else
             {
@@ -543,7 +788,11 @@ namespace LanguageCourses
             DateTime[] startDates,
             int[] paidMonths,
             double[] currentScores,
-            int count)
+            int count,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            int catCount)
         {
             if (count <= 0)
             {
@@ -563,7 +812,7 @@ namespace LanguageCourses
             contractNumbers[index] = ReadOptionalText("Номер договору", contractNumbers[index]);
             lastNames[index] = ReadOptionalText("Прізвище слухача", lastNames[index]);
             languages[index] = ReadOptionalText("Мова навчання", languages[index]);
-            levelCodes[index] = ReadOptionalInt("Код рівня (1–6)", 1, 6, levelCodes[index]);
+            levelCodes[index] = SelectActiveLevelCode(catIds, catNames, catActive, catCount, levelCodes[index]);
             groups[index] = ReadOptionalText("Назва навчальної групи", groups[index]);
             startDates[index] = ReadOptionalDate("Дата початку (дд.мм.рррр)", startDates[index]);
             paidMonths[index] = ReadOptionalInt("Оплачено місяців (1–24)", 1, 24, paidMonths[index]);
@@ -639,93 +888,6 @@ namespace LanguageCourses
             Console.WriteLine($"Запис №{targetId} видалено. Залишилось записів: {count}.");
         }
 
-        static void ComputeSinglePassSummary(
-            int[] ids,
-            string[] groups,
-            double[] currentScores,
-            int count,
-            out int totalCount,
-            out double maxScore,
-            out int maxRecordId,
-            out double minScore,
-            out int minRecordId,
-            out double averageScore,
-            out double topicSummaryValue)
-        {
-            totalCount = count;
-            maxScore = 0.0;
-            maxRecordId = -1;
-            minScore = 0.0;
-            minRecordId = -1;
-            averageScore = 0.0;
-            topicSummaryValue = 0.0;
-
-            if (count <= 0)
-            {
-                return;
-            }
-
-            double sum = currentScores[0];
-            maxScore = currentScores[0];
-            maxRecordId = ids[0];
-            minScore = currentScores[0];
-            minRecordId = ids[0];
-
-            string firstGroup = groups[0];
-            double firstGroupSum = currentScores[0];
-            int firstGroupCount = 1;
-
-            for (int i = 1; i < count; i++)
-            {
-                double score = currentScores[i];
-                sum += score;
-
-                if (score > maxScore)
-                {
-                    maxScore = score;
-                    maxRecordId = ids[i];
-                }
-
-                if (score < minScore)
-                {
-                    minScore = score;
-                    minRecordId = ids[i];
-                }
-
-                if (groups[i] == firstGroup)
-                {
-                    firstGroupSum += score;
-                    firstGroupCount++;
-                }
-            }
-
-            averageScore = sum / count;
-            topicSummaryValue = firstGroupSum / firstGroupCount;
-        }
-
-        static void ShowSummary(int[] ids, string[] groups, double[] currentScores, int count)
-        {
-            if (count <= 0)
-            {
-                Console.WriteLine("Сховище порожнє: підсумки не розраховуються (записів немає).");
-                return;
-            }
-
-            ComputeSinglePassSummary(
-                ids, groups, currentScores, count,
-                out int totalCount,
-                out double maxScore, out int maxRecordId,
-                out double minScore, out int minRecordId,
-                out double averageScore, out double topicSummaryValue);
-
-            Console.WriteLine("=== Підсумки за сховищем ===");
-            Console.WriteLine($"Кількість записів: {totalCount}");
-            Console.WriteLine($"Підсумкова величина (середній бал по групі \"{groups[0]}\"): {topicSummaryValue:F2}");
-            Console.WriteLine($"Найбільший бал: {maxScore:F2} (запис №{maxRecordId})");
-            Console.WriteLine($"Найменший бал: {minScore:F2} (запис №{minRecordId})");
-            Console.WriteLine($"Середній бал за всіма записами: {averageScore:F2}");
-        }
-
         static void ShowAllListeners(
             int[] ids,
             string[] contractNumbers,
@@ -736,7 +898,10 @@ namespace LanguageCourses
             DateTime[] startDates,
             int[] paidMonths,
             double[] currentScores,
-            int count)
+            int count,
+            int[] catIds,
+            string[] catNames,
+            int catCount)
         {
             if (count <= 0)
             {
@@ -747,7 +912,7 @@ namespace LanguageCourses
             PrintTableHeader();
             for (int i = 0; i < count; i++)
             {
-                PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores);
+                PrintListenerRow(i, ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, catIds, catNames, catCount);
             }
             Console.WriteLine($"\nЗаписів: {count}.");
         }
