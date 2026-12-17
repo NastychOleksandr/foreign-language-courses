@@ -37,7 +37,7 @@ namespace LanguageCourses
                         Pause();
                         break;
                     case "3":
-                        Console.WriteLine("Поки не зроблено.");
+                        ShowAttendanceMatrix();
                         Pause();
                         break;
                     case "0":
@@ -128,6 +128,61 @@ namespace LanguageCourses
             double step = ReadDouble("Введіть крок (0.1-6): ", 0.1, 6.0);
 
             PrintTuitionTable(fromMonths, toMonths, step, basePricePerMonth);
+        }
+
+        static void ShowAttendanceMatrix()
+        {
+            Console.Write("Введіть кількість груп (рядків, 1-15): ");
+            if (!int.TryParse(Console.ReadLine(), out int rows) || rows <= 0 || rows > 15)
+            {
+                Console.WriteLine("Помилка: потрібно ввести ціле додатне число від 1 до 15.");
+                return;
+            }
+
+            Console.Write("Введіть кількість днів (стовпців, 1-7): ");
+            if (!int.TryParse(Console.ReadLine(), out int cols) || cols <= 0 || cols > 7)
+            {
+                Console.WriteLine("Помилка: потрібно ввести ціле додатне число від 1 до 7.");
+                return;
+            }
+
+            Console.WriteLine("\nКількість присутніх слухачів за групами та днями:\n");
+
+            int[] colTotals = new int[cols];
+            int grandTotal = 0;
+
+            Console.Write($"{"Група",12}");
+            for (int col = 1; col <= cols; col++)
+            {
+                Console.Write($"{$"День {col}",10}");
+            }
+            Console.WriteLine($"{"Разом",12}");
+            Console.WriteLine(new string('-', 12 + cols * 10 + 12));
+
+            for (int row = 1; row <= rows; row++)
+            {
+                int rowTotal = 0;
+                Console.Write($"{$"Група #{row}",12}");
+
+                for (int col = 1; col <= cols; col++)
+                {
+                    int presentCount = (row * 3 + col * 2) % 12 + 4;
+                    rowTotal += presentCount;
+                    colTotals[col - 1] += presentCount;
+                    Console.Write($"{presentCount,10}");
+                }
+
+                grandTotal += rowTotal;
+                Console.WriteLine($"{rowTotal,12}");
+            }
+
+            Console.WriteLine(new string('-', 12 + cols * 10 + 12));
+            Console.Write($"{"Усього",12}");
+            for (int col = 0; col < cols; col++)
+            {
+                Console.Write($"{colTotals[col],10}");
+            }
+            Console.WriteLine($"{grandTotal,12}");
         }
     }
 }
