@@ -45,6 +45,12 @@ namespace LanguageCourses
             int nextUserId = 1;
 
             PrintDataPaths();
+            LoadAllData(
+                ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                ref count, ref nextId, Capacity,
+                catIds, catNames, catActive, ref catCount, ref nextCatId, CatCapacity,
+                userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+
             EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
 
             bool appRunning = true;
@@ -97,7 +103,14 @@ namespace LanguageCourses
                             catActive,
                             ref catCount,
                             ref nextCatId,
-                            CatCapacity);
+                            CatCapacity,
+                            userIds,
+                            fullNames,
+                            roles,
+                            userActive,
+                            ref userCount,
+                            ref nextUserId,
+                            UserCapacity);
                     }
                     else
                     {
@@ -122,13 +135,109 @@ namespace LanguageCourses
         static void PrintDataPaths()
         {
             Console.WriteLine("=== Файли даних застосунку ===");
-            Console.WriteLine("Слухачі    : " + PathTo("listeners.txt"));
             Console.WriteLine("Рівні      : " + PathTo("levels.txt"));
+            Console.WriteLine("Слухачі    : " + PathTo("listeners.txt"));
             Console.WriteLine("Користувачі: " + PathTo("users.txt"));
             Console.WriteLine();
         }
 
-        static void SaveListenersToFile(
+        static bool SaveLevelsToFile(int[] catIds, string[] catNames, bool[] catActive, int catCount)
+        {
+            string path = PathTo("levels.txt");
+            string[] lines = new string[catCount];
+
+            for (int i = 0; i < catCount; i++)
+            {
+                lines[i] = catIds[i] + ";" + Normalize(catNames[i]) + ";" + catActive[i];
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено позицій довідника: {catCount}.");
+                return true;
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося зберегти levels.txt: {ex.Message}");
+                return false;
+            }
+        }
+
+        static void LoadLevelsFromFile(int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity)
+        {
+            string path = PathTo("levels.txt");
+            catCount = 0;
+            nextCatId = 1;
+
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл levels.txt не знайдено, починаємо з порожнього довідника.");
+                return;
+            }
+
+            try
+            {
+                using (StreamReader reader = new StreamReader(path, Encoding.UTF8))
+                {
+                    string? line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (line.Trim().Length == 0)
+                        {
+                            continue;
+                        }
+
+                        if (catCount >= catCapacity)
+                        {
+                            Console.WriteLine("Досягнуто місткості довідника рівнів, частину рядків пропущено.");
+                            break;
+                        }
+
+                        string[] parts = line.Split(';');
+                        if (parts.Length != 3)
+                        {
+                            continue;
+                        }
+
+                        if (!int.TryParse(parts[0], out int id) || id <= 0)
+                        {
+                            continue;
+                        }
+
+                        string name = Normalize(parts[1]);
+                        if (name.Length == 0)
+                        {
+                            continue;
+                        }
+
+                        if (!bool.TryParse(parts[2], out bool active))
+                        {
+                            continue;
+                        }
+
+                        catIds[catCount] = id;
+                        catNames[catCount] = name;
+                        catActive[catCount] = active;
+
+                        if (id >= nextCatId)
+                        {
+                            nextCatId = id + 1;
+                        }
+
+                        catCount++;
+                    }
+                }
+
+                Console.WriteLine($"Завантажено позицій довідника: {catCount}.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося прочитати levels.txt: {ex.Message}");
+            }
+        }
+
+        static bool SaveListenersToFile(
             int[] ids,
             string[] contractNumbers,
             string[] lastNames,
@@ -160,10 +269,12 @@ namespace LanguageCourses
             {
                 File.WriteAllLines(path, lines, Encoding.UTF8);
                 Console.WriteLine($"Збережено записів слухачів: {count}.");
+                return true;
             }
             catch (IOException ex)
             {
                 Console.WriteLine($"Не вдалося зберегти listeners.txt: {ex.Message}");
+                return false;
             }
         }
 
@@ -284,6 +395,202 @@ namespace LanguageCourses
             }
         }
 
+        static bool SaveUsersToFile(
+            int[] userIds,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] userActive,
+            int userCount)
+        {
+            string path = PathTo("users.txt");
+            string[] lines = new string[userCount];
+
+            for (int i = 0; i < userCount; i++)
+            {
+                lines[i] = userIds[i] + ";"
+                    + Normalize(logins[i]) + ";"
+                    + passwordHashes[i] + ";"
+                    + Normalize(fullNames[i]) + ";"
+                    + Normalize(roles[i]) + ";"
+                    + userActive[i];
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено користувачів: {userCount}.");
+                return true;
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося зберегти users.txt: {ex.Message}");
+                return false;
+            }
+        }
+
+        static void LoadUsersFromFile(
+            int[] userIds,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] userActive,
+            ref int userCount,
+            ref int nextUserId,
+            int userCapacity)
+        {
+            string path = PathTo("users.txt");
+            userCount = 0;
+            nextUserId = 1;
+
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл users.txt не знайдено, починаємо з порожнього списку користувачів.");
+                return;
+            }
+
+            try
+            {
+                using (StreamReader reader = new StreamReader(path, Encoding.UTF8))
+                {
+                    string? line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (line.Trim().Length == 0)
+                        {
+                            continue;
+                        }
+
+                        if (userCount >= userCapacity)
+                        {
+                            Console.WriteLine("Досягнуто місткості списку користувачів, частину рядків пропущено.");
+                            break;
+                        }
+
+                        string[] parts = line.Split(';');
+                        if (parts.Length != 6)
+                        {
+                            continue;
+                        }
+
+                        if (!int.TryParse(parts[0], out int id) || id <= 0)
+                        {
+                            continue;
+                        }
+
+                        string login = Normalize(parts[1]);
+                        if (login.Length == 0)
+                        {
+                            continue;
+                        }
+
+                        if (!int.TryParse(parts[2], out int hash))
+                        {
+                            continue;
+                        }
+
+                        string fullName = Normalize(parts[3]);
+                        string role = Normalize(parts[4]);
+
+                        if (fullName.Length == 0 || (role != "адміністратор" && role != "користувач"))
+                        {
+                            continue;
+                        }
+
+                        if (!bool.TryParse(parts[5], out bool active))
+                        {
+                            continue;
+                        }
+
+                        userIds[userCount] = id;
+                        logins[userCount] = login;
+                        passwordHashes[userCount] = hash;
+                        fullNames[userCount] = fullName;
+                        roles[userCount] = role;
+                        userActive[userCount] = active;
+
+                        if (id >= nextUserId)
+                        {
+                            nextUserId = id + 1;
+                        }
+
+                        userCount++;
+                    }
+                }
+
+                Console.WriteLine($"Завантажено користувачів: {userCount}.");
+            }
+            catch (IOException ex)
+            {
+                Console.WriteLine($"Не вдалося прочитати users.txt: {ex.Message}");
+            }
+        }
+
+        static bool SaveAllData(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            int count,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            int catCount,
+            int[] userIds,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] userActive,
+            int userCount)
+        {
+            bool okLevels = SaveLevelsToFile(catIds, catNames, catActive, catCount);
+            bool okListeners = SaveListenersToFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
+            bool okUsers = SaveUsersToFile(userIds, logins, passwordHashes, fullNames, roles, userActive, userCount);
+            return okLevels && okListeners && okUsers;
+        }
+
+        static void LoadAllData(
+            int[] ids,
+            string[] contractNumbers,
+            string[] lastNames,
+            string[] languages,
+            int[] levelCodes,
+            string[] groups,
+            DateTime[] startDates,
+            int[] paidMonths,
+            double[] currentScores,
+            ref int count,
+            ref int nextId,
+            int capacity,
+            int[] catIds,
+            string[] catNames,
+            bool[] catActive,
+            ref int catCount,
+            ref int nextCatId,
+            int catCapacity,
+            int[] userIds,
+            string[] logins,
+            int[] passwordHashes,
+            string[] fullNames,
+            string[] roles,
+            bool[] userActive,
+            ref int userCount,
+            ref int nextUserId,
+            int userCapacity)
+        {
+            LoadLevelsFromFile(catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity);
+            LoadListenersFromFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, catIds, catCount);
+            LoadUsersFromFile(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, userCapacity);
+        }
+
         static void EnsureDefaultAdmin(
             int[] userIds,
             string[] logins,
@@ -295,7 +602,15 @@ namespace LanguageCourses
             ref int nextUserId,
             int userCapacity)
         {
-            if (userCount > 0 || userCapacity <= 0)
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(logins[i], "admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+            }
+
+            if (userCount >= userCapacity)
             {
                 return;
             }
@@ -564,7 +879,14 @@ namespace LanguageCourses
             bool[] catActive,
             ref int catCount,
             ref int nextCatId,
-            int catCapacity)
+            int catCapacity,
+            int[] userIds,
+            string[] userFullNames,
+            string[] userRoles,
+            bool[] userActive,
+            ref int userCount,
+            ref int nextUserId,
+            int userCapacity)
         {
             string role = roles[currentUserIndex];
             bool isAdmin = HasRole(role, "адміністратор");
@@ -612,12 +934,19 @@ namespace LanguageCourses
                 }
                 else if (isAdmin && choice == "7")
                 {
-                    SaveListenersToFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count);
+                    SaveAllData(
+                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, count,
+                        catIds, catNames, catActive, catCount,
+                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, userCount);
                     Pause();
                 }
                 else if (isAdmin && choice == "8")
                 {
-                    LoadListenersFromFile(ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores, ref count, ref nextId, capacity, catIds, catCount);
+                    LoadAllData(
+                        ids, contractNumbers, lastNames, languages, levelCodes, groups, startDates, paidMonths, currentScores,
+                        ref count, ref nextId, capacity,
+                        catIds, catNames, catActive, ref catCount, ref nextCatId, catCapacity,
+                        userIds, logins, passwordHashes, userFullNames, userRoles, userActive, ref userCount, ref nextUserId, userCapacity);
                     Pause();
                 }
                 else if (isAdmin && choice == "9")
