@@ -38,7 +38,7 @@ namespace LanguageCourses
             while (running)
             {
                 ShowMenu();
-                string choice = Console.ReadLine();
+                string choice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
                 switch (choice)
@@ -114,29 +114,119 @@ namespace LanguageCourses
             Console.Clear();
         }
 
+        static string Normalize(string input)
+        {
+            if (input == null)
+            {
+                return "";
+            }
+
+            string result = input.Trim();
+            while (result.Contains("  "))
+            {
+                result = result.Replace("  ", " ");
+            }
+            return result;
+        }
+
+        static bool LooksLikeName(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return false;
+            }
+
+            int letterCount = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsLetter(c))
+                {
+                    letterCount++;
+                }
+                else if (c != ' ' && c != '-' && c != '\'')
+                {
+                    return false;
+                }
+            }
+
+            return letterCount >= 2;
+        }
+
+        static string Fit(string value, int width)
+        {
+            if (value == null)
+            {
+                value = "";
+            }
+
+            if (value.Length <= width)
+            {
+                return value.PadRight(width);
+            }
+
+            if (width <= 1)
+            {
+                return "…";
+            }
+
+            return value.Substring(0, width - 1) + "…";
+        }
+
         static string ReadNonEmptyText(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(input))
+                string input = Normalize(Console.ReadLine());
+                if (input.Length > 0)
                 {
-                    return input.Trim();
+                    return input;
                 }
                 Console.WriteLine("Помилка: поле не може бути порожнім.");
+            }
+        }
+
+        static string ReadNameText(string prompt)
+        {
+            while (true)
+            {
+                string input = ReadNonEmptyText(prompt);
+                if (LooksLikeName(input))
+                {
+                    return input;
+                }
+                Console.WriteLine("Помилка: введіть щонайменше дві літери (дозволені літери, пробіл, дефіс та апостроф).");
             }
         }
 
         static string ReadOptionalText(string prompt, string currentValue)
         {
             Console.Write($"{prompt} [{currentValue}]: ");
-            string input = Console.ReadLine();
-            if (string.IsNullOrWhiteSpace(input))
+            string input = Normalize(Console.ReadLine());
+            if (input.Length == 0)
             {
                 return currentValue;
             }
-            return input.Trim();
+            return input;
+        }
+
+        static string ReadOptionalNameText(string prompt, string currentValue)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string input = Normalize(Console.ReadLine());
+                if (input.Length == 0)
+                {
+                    return currentValue;
+                }
+                if (LooksLikeName(input))
+                {
+                    return input;
+                }
+                Console.WriteLine("Помилка: введіть щонайменше дві літери (дозволені літери, пробіл, дефіс та апостроф) або натисніть Enter.");
+            }
         }
 
         static int ReadInt(string prompt, int min, int max)
@@ -144,8 +234,8 @@ namespace LanguageCourses
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(input) && int.TryParse(input.Trim(), out int value)
+                string input = Normalize(Console.ReadLine());
+                if (input.Length > 0 && int.TryParse(input, out int value)
                     && value >= min && value <= max)
                 {
                     return value;
@@ -159,12 +249,12 @@ namespace LanguageCourses
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue}]: ");
-                string input = Console.ReadLine();
-                if (string.IsNullOrWhiteSpace(input))
+                string input = Normalize(Console.ReadLine());
+                if (input.Length == 0)
                 {
                     return currentValue;
                 }
-                if (int.TryParse(input.Trim(), out int value) && value >= min && value <= max)
+                if (int.TryParse(input, out int value) && value >= min && value <= max)
                 {
                     return value;
                 }
@@ -177,10 +267,10 @@ namespace LanguageCourses
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(input))
+                string input = Normalize(Console.ReadLine());
+                if (input.Length > 0)
                 {
-                    string normalized = input.Trim().Replace(',', '.');
+                    string normalized = input.Replace(',', '.');
                     if (double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
                         && value >= min && value <= max)
                     {
@@ -196,12 +286,12 @@ namespace LanguageCourses
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue:F2}]: ");
-                string input = Console.ReadLine();
-                if (string.IsNullOrWhiteSpace(input))
+                string input = Normalize(Console.ReadLine());
+                if (input.Length == 0)
                 {
                     return currentValue;
                 }
-                string normalized = input.Trim().Replace(',', '.');
+                string normalized = input.Replace(',', '.');
                 if (double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
                     && value >= min && value <= max)
                 {
@@ -217,9 +307,9 @@ namespace LanguageCourses
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(input) && DateTime.TryParseExact(
-                    input.Trim(),
+                string input = Normalize(Console.ReadLine());
+                if (input.Length > 0 && DateTime.TryParseExact(
+                    input,
                     formats,
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
@@ -237,13 +327,13 @@ namespace LanguageCourses
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue:dd.MM.yyyy}]: ");
-                string input = Console.ReadLine();
-                if (string.IsNullOrWhiteSpace(input))
+                string input = Normalize(Console.ReadLine());
+                if (input.Length == 0)
                 {
                     return currentValue;
                 }
                 if (DateTime.TryParseExact(
-                    input.Trim(),
+                    input,
                     formats,
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
@@ -279,21 +369,22 @@ namespace LanguageCourses
 
         static void AddLevelItem(int[] catIds, string[] catNames, bool[] catActive, ref int catCount, ref int nextCatId, int catCapacity, string name)
         {
-            if (catCount >= catCapacity)
+            string normalizedName = Normalize(name);
+            if (catCount >= catCapacity || normalizedName.Length == 0)
             {
                 return;
             }
 
             for (int i = 0; i < catCount; i++)
             {
-                if (catNames[i].ToLower() == name.ToLower())
+                if (catNames[i].ToLower() == normalizedName.ToLower())
                 {
                     return;
                 }
             }
 
             catIds[catCount] = nextCatId;
-            catNames[catCount] = name;
+            catNames[catCount] = normalizedName;
             catActive[catCount] = true;
             catCount++;
             nextCatId++;
@@ -329,13 +420,13 @@ namespace LanguageCourses
                 return;
             }
 
-            Console.WriteLine($"{"Код",4} {"Назва рівня",-22} {"Стан",10}");
+            Console.WriteLine($"{"Код",4} {Fit("Назва рівня", 22)} {"Стан",10}");
             Console.WriteLine(new string('-', 38));
 
             for (int i = 0; i < catCount; i++)
             {
                 string state = catActive[i] ? "активний" : "вимкнений";
-                Console.WriteLine($"{catIds[i],4} {catNames[i],-22} {state,10}");
+                Console.WriteLine($"{catIds[i],4} {Fit(catNames[i], 22)} {state,10}");
             }
 
             Console.WriteLine($"\nПозицій у довіднику: {catCount}.");
@@ -399,12 +490,12 @@ namespace LanguageCourses
                 while (true)
                 {
                     Console.Write($"Код рівня [{currentCode.Value}]: ");
-                    string input = Console.ReadLine();
-                    if (string.IsNullOrWhiteSpace(input))
+                    string input = Normalize(Console.ReadLine());
+                    if (input.Length == 0)
                     {
                         return currentCode.Value;
                     }
-                    if (int.TryParse(input.Trim(), out int chosen))
+                    if (int.TryParse(input, out int chosen))
                     {
                         int idx = LevelIndexById(catIds, catCount, chosen);
                         if (idx >= 0 && catActive[idx])
@@ -435,7 +526,7 @@ namespace LanguageCourses
             Console.WriteLine("2 — додати нову позицію");
             Console.WriteLine("3 — вимкнути позицію");
             Console.Write("Ваш вибір: ");
-            string choice = Console.ReadLine();
+            string choice = Normalize(Console.ReadLine());
             Console.WriteLine();
 
             switch (choice)
@@ -524,7 +615,7 @@ namespace LanguageCourses
 
             string modeLabel = mode == 1 ? "кількість записів" : "сума поточних балів";
             Console.WriteLine($"=== Зведена таблиця по місяцях ({modeLabel}) ===");
-            Console.Write($"{"Рівень",-18} ");
+            Console.Write($"{Fit("Рівень", 18)} ");
             for (int m = 1; m <= cols; m++)
             {
                 Console.Write($"{m,6}");
@@ -534,7 +625,7 @@ namespace LanguageCourses
 
             for (int i = 0; i < rows; i++)
             {
-                Console.Write($"{catNames[i],-18} ");
+                Console.Write($"{Fit(catNames[i], 18)} ");
                 for (int j = 0; j < cols; j++)
                 {
                     if (mode == 1)
@@ -558,7 +649,7 @@ namespace LanguageCourses
             }
 
             Console.WriteLine(new string('-', 18 + 1 + cols * 6 + 8));
-            Console.Write($"{"Разом",-18} ");
+            Console.Write($"{Fit("Разом", 18)} ");
             for (int j = 0; j < cols; j++)
             {
                 if (mode == 1)
@@ -601,7 +692,7 @@ namespace LanguageCourses
             Console.WriteLine("1 — кількість записів");
             Console.WriteLine("2 — сума числового поля (поточний бал)");
             Console.Write("Ваш вибір: ");
-            string input = Console.ReadLine();
+            string input = Normalize(Console.ReadLine());
             Console.WriteLine();
 
             int mode = input == "2" ? 2 : 1;
@@ -623,7 +714,7 @@ namespace LanguageCourses
 
         static void PrintTableHeader()
         {
-            Console.WriteLine($"{"№",3} {"Договір",-8} {"Прізвище",-13} {"Мова",-11} {"Рівень",-18} {"Група",-10} {"Початок",10} {"Міс.",4} {"Бал",6}");
+            Console.WriteLine($"{"№",3} {Fit("Договір", 8)} {Fit("Прізвище", 13)} {Fit("Мова", 11)} {Fit("Рівень", 18)} {Fit("Група", 10)} {"Початок",10} {"Міс.",4} {"Бал",6}");
             Console.WriteLine(new string('-', 90));
         }
 
@@ -645,11 +736,11 @@ namespace LanguageCourses
             string lvlTitle = LevelName(catIds, catNames, catCount, levelCodes[index]);
             Console.WriteLine(
                 $"{ids[index],3} " +
-                $"{contractNumbers[index],-8} " +
-                $"{lastNames[index],-13} " +
-                $"{languages[index],-11} " +
-                $"{lvlTitle,-18} " +
-                $"{groups[index],-10} " +
+                $"{Fit(contractNumbers[index], 8)} " +
+                $"{Fit(lastNames[index], 13)} " +
+                $"{Fit(languages[index], 11)} " +
+                $"{Fit(lvlTitle, 18)} " +
+                $"{Fit(groups[index], 10)} " +
                 $"{startDates[index].ToString("dd.MM.yyyy"),10} " +
                 $"{paidMonths[index],4} " +
                 $"{currentScores[index],6:F2}");
@@ -683,11 +774,11 @@ namespace LanguageCourses
             }
 
             ids[count] = nextId;
-            contractNumbers[count] = contract;
-            lastNames[count] = lastName;
-            languages[count] = language;
+            contractNumbers[count] = Normalize(contract);
+            lastNames[count] = Normalize(lastName);
+            languages[count] = Normalize(language);
             levelCodes[count] = levelCode;
-            groups[count] = group;
+            groups[count] = Normalize(group);
             startDates[count] = startDate;
             paidMonths[count] = months;
             currentScores[count] = score;
@@ -727,8 +818,8 @@ namespace LanguageCourses
             }
 
             string contract = ReadNonEmptyText("Номер договору: ");
-            string lastName = ReadNonEmptyText("Прізвище слухача: ");
-            string language = ReadNonEmptyText("Мова навчання: ");
+            string lastName = ReadNameText("Прізвище слухача: ");
+            string language = ReadNameText("Мова навчання: ");
             string group = ReadNonEmptyText("Назва навчальної групи: ");
             DateTime startDate = ReadDate("Дата початку навчання (дд.мм.рррр): ");
             int months = ReadInt("Оплачено місяців (1–24): ", 1, 24);
@@ -913,7 +1004,7 @@ namespace LanguageCourses
             Console.WriteLine("1 — за частиною тексту (прізвище, мова або група)");
             Console.WriteLine("2 — за діапазоном поточного балу");
             Console.Write("Ваш вибір: ");
-            string mode = Console.ReadLine();
+            string mode = Normalize(Console.ReadLine());
 
             if (mode == "1")
             {
@@ -969,8 +1060,8 @@ namespace LanguageCourses
 
             Console.WriteLine($"Редагування запису №{ids[index]} (номер запису не змінюється):");
             contractNumbers[index] = ReadOptionalText("Номер договору", contractNumbers[index]);
-            lastNames[index] = ReadOptionalText("Прізвище слухача", lastNames[index]);
-            languages[index] = ReadOptionalText("Мова навчання", languages[index]);
+            lastNames[index] = ReadOptionalNameText("Прізвище слухача", lastNames[index]);
+            languages[index] = ReadOptionalNameText("Мова навчання", languages[index]);
             levelCodes[index] = SelectActiveLevelCode(catIds, catNames, catActive, catCount, levelCodes[index]);
             groups[index] = ReadOptionalText("Назва навчальної групи", groups[index]);
             startDates[index] = ReadOptionalDate("Дата початку (дд.мм.рррр)", startDates[index]);
@@ -1036,8 +1127,8 @@ namespace LanguageCourses
             }
 
             Console.Write($"Справді видалити запис №{ids[index]} ({lastNames[index]}, договір {contractNumbers[index]})? (так/ні): ");
-            string confirm = Console.ReadLine();
-            if (confirm == null || confirm.Trim().ToLower() != "так")
+            string confirm = Normalize(Console.ReadLine()).ToLower();
+            if (confirm != "так")
             {
                 Console.WriteLine("Видалення скасовано.");
                 return;
