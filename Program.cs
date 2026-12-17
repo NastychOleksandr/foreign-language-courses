@@ -15,14 +15,7 @@ namespace LanguageCourses
 
             while (running)
             {
-                Console.Clear();
-                Console.WriteLine("=== Курси іноземних мов ===");
-                Console.WriteLine("1 — довідка про предметну область");
-                Console.WriteLine("2 — табулювання вартості навчання зі знижкою");
-                Console.WriteLine("3 — таблиця відвідуваності за групами та днями");
-                Console.WriteLine("0 — вихід з програми");
-                Console.Write("Ваш вибір: ");
-
+                ShowMenu();
                 string choice = Console.ReadLine();
                 Console.WriteLine();
 
@@ -51,6 +44,17 @@ namespace LanguageCourses
             }
 
             Console.WriteLine("Роботу завершено. До побачення!");
+        }
+
+        static void ShowMenu()
+        {
+            Console.Clear();
+            Console.WriteLine("=== Курси іноземних мов ===");
+            Console.WriteLine("1 — довідка про предметну область");
+            Console.WriteLine("2 — табулювання вартості навчання зі знижкою");
+            Console.WriteLine("3 — таблиця відвідуваності за групами та днями");
+            Console.WriteLine("0 — вихід з програми");
+            Console.Write("Ваш вибір: ");
         }
 
         static void Pause()
